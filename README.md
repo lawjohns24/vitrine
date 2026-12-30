@@ -334,4 +334,7 @@ and `lifecycle_live.py` reboots it several times. The others stub macbox.
 - **Contributing:** issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the development setup, the checks to run (`scripts/check.sh`, which CI also runs) and the style.
 - **Changes:** see [CHANGELOG.md](CHANGELOG.md).
 - **Security:** report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md); please do not open a public issue for them.
-- **License:** [MIT](LICENSE). macbox is a separate project with its own license; Vitrine does not include or redistribute it, only an optional patch for its `macbox` script that you apply yourself.
+- **License:** [MIT](LICENSE).
+- **No Apple code or files:** Vitrine's source, setup script and packages include no Apple code, files, firmware, keys or macOS images. macOS is downloaded from Apple by macbox, on your own machine.
+- **Other people's code:** QEMU, the UEFI firmware, PySide6 and macbox come from their own sources and are not bundled. No third-party copyrighted code or files are included, with one exception: the optional [`vitrine/data/macbox-audio.patch`](vitrine/data/macbox-audio.patch), like any patch, quotes and changes a few lines of macbox's `macbox` script. Those lines are not MIT licensed; they stay under macbox's license, [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).<br>
+  Required Notice: Copyright 2026 0xdaniell (https://github.com/0xdaniell)
