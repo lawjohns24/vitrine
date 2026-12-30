@@ -1,0 +1,4 @@
+#!/bin/sh
+# Starts Vitrine with this checkout's own virtual environment.
+root="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec "$root/.venv/bin/python" -m vitrine "$@"
