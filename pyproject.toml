@@ -21,7 +21,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["black>=26,<27", "pyflakes", "bandit", "build"]
+dev = ["black>=26.10.1,<27", "pyflakes", "bandit", "build"]
 
 [project.urls]
 Homepage = "https://github.com/lawjohns24/vitrine"
