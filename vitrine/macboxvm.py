@@ -19,6 +19,14 @@ MARK = "# vitrine:"  # a line in a config Vitrine wrote: "# vitrine: macos=tahoe
 ROOT = os.path.join(HOME, ".local", "share", "vitrine", "macbox")  # one folder per extra macOS VM: repo/ and home/
 DOCKER = "docker"
 AUDIO_PATCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "macbox-audio.patch")  # the optional sound patch, not part of macbox
+# Sound: Vitrine's own lines, added to an install's macbox script after setup. Each goes before the line of the script that starts as given.
+_SOCK = "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pulse/native"
+_ON = f'  [ "${{MACBOX_AUDIO:-off}}" = on ] && [ -S "{_SOCK}" ] && '
+MARK_SOUND = "  # vitrine-sound\n"
+SOUND_LINES = (
+    ("$DOCKER run -d ", _ON + f'vol+=(-v "{_SOCK}:/run/macbox-pulse")' + MARK_SOUND),
+    ('echo "${out[*]}"', _ON + 'out+=(-audiodev "pa,id=snd0,server=unix:/run/macbox-pulse" -device virtio-sound-pci,audiodev=snd0)' + MARK_SOUND),
+)
 COPY_KEYS = [
     "MACBOX_GUEST_USER",
     "MACBOX_REFRESH",
@@ -247,6 +255,35 @@ def sound_state(checkout):
 def apply_sound(checkout):
     r = subprocess.run(["git", "-C", checkout, "apply", AUDIO_PATCH], capture_output=True, text=True)
     return r.returncode == 0, r.stderr.strip()
+
+
+def _script(repo):
+    with open(os.path.join(repo, "macbox")) as fh:
+        return fh.readlines()
+
+
+def has_sound(repo):
+    try:
+        return bool(repo) and "virtio-sound" in "".join(_script(repo))
+    except OSError:
+        return False
+
+
+def set_sound_lines(repo, on):
+    """Add Vitrine's sound lines to this install's macbox script, or take them out. Lines that are not marked as Vitrine's are never touched."""
+    if not repo:
+        raise ValueError("macbox was not found")
+    lines = _script(repo)
+    if not on:
+        lines = [x for x in lines if not x.endswith(MARK_SOUND)]
+    elif "virtio-sound" not in "".join(lines):
+        for start, new in SOUND_LINES:
+            at = [n for n, x in enumerate(lines) if x.strip().startswith(start)]
+            if len(at) != 1:
+                raise ValueError("this version of macbox has changed, so sound cannot be added to it. Nothing was changed.")
+            lines.insert(at[0], new)
+    with open(os.path.join(repo, "macbox"), "w") as fh:  # writing in place keeps it executable
+        fh.write("".join(lines))
 
 
 def checkout():

@@ -11,7 +11,7 @@ step black; "$py" -m black --check -q .
 step bandit; "$py" -m bandit -q -r vitrine -ll
 if command -v shellcheck >/dev/null; then step shellcheck; shellcheck -S warning setup.sh packaging/build-deb.sh scripts/check.sh; else echo "shellcheck is not installed: skipped"; fi
 
-for t in hints ui_updates ui_theme; do
+for t in sound hints ui_updates ui_theme; do
   step "tests/$t.py"
   out=$("$py" "tests/$t.py" "$scratch" 2>&1) || true
   if ! printf '%s\n' "$out" | grep -q '^FAILED: none'; then printf '%s\n' "$out" | tail -40; exit 1; fi
