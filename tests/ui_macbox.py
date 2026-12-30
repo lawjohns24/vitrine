@@ -168,22 +168,6 @@ ok(
     d.report.text(),
 )
 d.grab().save(SP + "/ui-newvm-macbox.png")
-ok(
-    "the sound patch is its own group, shown for macOS only, off by default",
-    not d.g_sound.isHidden() and d.g_sound.title() == "Optional extra" and d.mb_sound.isCheckable() and not d.mb_sound.isChecked(),
-)
-ok(
-    "it says it is not part of the original project and goes into this VM's own copy",
-    "Not part of the original macbox project" in d.sound_note.text() and "own copy of macbox" in d.sound_note.text(),
-    d.sound_note.text(),
-)
-ok(
-    "on a macbox the patch does not apply to, sound is unavailable and says why",
-    not d.mb_sound.isEnabled() and "not available" in d.mb_sound.text() and "does not apply" in d.sound_note.text(),
-    (d.mb_sound.text(), d.sound_note.text()),
-)
-d.os.setCurrentText("Linux")
-ok("the sound group is hidden for other OS types", d.g_sound.isHidden())
 d.os.setCurrentText(m.MACOS_TYPE)
 os.environ["MACBOX_DIR"] = ""
 d.refresh()
@@ -195,7 +179,7 @@ ok(
 os.environ["MACBOX_DIR"] = SRC
 
 
-def fake_dialog(name, ver, cpus, mem, disk, res_, start, sound=False):
+def fake_dialog(name, ver, cpus, mem, disk, res_, start):
     def ex(self):
         self.os.setCurrentText(m.MACOS_TYPE)
         self.name.setText(name)
@@ -204,7 +188,6 @@ def fake_dialog(name, ver, cpus, mem, disk, res_, start, sound=False):
         self.mb_mem.setValue(mem)
         self.mb_disk.setValue(disk)
         self.mb_res.setText(res_)
-        self.mb_sound.setChecked(sound)
         self.start_after = start
         return QtWidgets.QDialog.Accepted
 
@@ -377,46 +360,21 @@ ok(
     t is not None and any(l.startswith("mac2|") and l.split("|")[3] == "down" for l in open(LOG).read().splitlines()),
     w.state,
 )
-# the sound patch: per VM, in that VM's own copy only (a real pristine clone of macbox as the source)
-subprocess.run(["git", "clone", "-q", os.path.expanduser("~/macbox"), R + "/realsrc"], check=True)
+# three more VMs, then sound is switched on for two of them once they exist
+subprocess.run(["git", "clone", "-q", os.path.expanduser("~/macbox"), R + "/realsrc"], check=True)  # pristine, as the source
 os.environ["MACBOX_DIR"] = R + "/realsrc"
-d = m.NewVmDialog(w, w.vms)
-d.os.setCurrentText(m.MACOS_TYPE)
-d.name.setText("mac4")
-d.refresh()
-ok(
-    "with a macbox the patch applies to, the check box is enabled, unticked, and says it goes into this VM's own copy",
-    d.mb_sound.isEnabled()
-    and not d.mb_sound.isChecked()
-    and "Sound for this VM" in d.mb_sound.text()
-    and "own copy of macbox" in d.sound_note.text(),
-    (d.mb_sound.text(), d.sound_note.text()),
-)
-d.grab().save(SP + "/ui-newvm-macbox-sound.png")
-fake_dialog("mac4", "tahoe", 4, 8, 64, "1920x1080", False, sound=False)
-w.new_vm()
-pump(0.3)
-fake_dialog("mac5", "tahoe", 4, 8, 64, "1920x1080", False, sound=True)
-w.new_vm()
-pump(0.3)
-fake_dialog("mac6", "tahoe", 4, 8, 64, "1920x1080", False, sound=True)
-w.new_vm()
-pump(0.3)
+for n in ("mac4", "mac5", "mac6"):
+    fake_dialog(n, "tahoe", 4, 8, 64, "1920x1080", False)
+    w.new_vm()
+    pump(0.3)
 rp = lambda n: open(R + f"/inst/{n}/repo/macbox").read()
 au = lambda n: macboxvm.parse(R + f"/conf/{n}.env").get("MACBOX_AUDIO")
-ok("sound unticked: that VM's copy has no patch and its sound is off", "virtio-sound" not in rp("mac4") and au("mac4") == "off")
-ok(
-    "sound ticked: only that VM's copy has the patch, and its sound is on",
-    "virtio-sound" in rp("mac5")
-    and au("mac5") == "on"
-    and "virtio-sound" in rp("mac6")
-    and au("mac6") == "on"
-    and rp("mac5").count("virtio-sound-pci") == 1,
-)
-ok(
-    "nothing else was touched: the source checkout, mac2's and mac3's copies and the first install",
-    src_status(R + "/realsrc") == "" and src_status(R + "/inst/mac2/repo") == "" and src_status(R + "/inst/mac3/repo") == "" and sha(DEF) == def_hash,
-)
+ok("a new VM has no patch and its sound is off", all("virtio-sound" not in rp(n) and au(n) == "off" for n in ("mac4", "mac5", "mac6")))
+sd = m.SoundPatchDialog(w)
+QtWidgets.QMessageBox.question = staticmethod(lambda *a, **k: QtWidgets.QMessageBox.Yes)
+for n in ("mac5", "mac6"):
+    r = next(r for r in range(sd.table.rowCount()) if sd.table.item(r, 0).text().split()[0] == n)
+    sd.table.item(r, 1).setCheckState(QtCore.Qt.Checked)
 # the Sound dialog works on one VM at a time
 sd = m.SoundPatchDialog(w)
 Qt = QtCore.Qt

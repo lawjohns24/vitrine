@@ -36,7 +36,7 @@ class MacboxMixin:
             p = macboxvm.plan(spec, macboxvm.installs(config.ENV_PATH), config.ENV_PATH, os.path.dirname(config.ENV_PATH), source)
             if os.path.exists(p["root"]):
                 raise ValueError(f"{p['root']} already exists")
-            macboxvm.make_repo(p, macboxvm.apply_sound if spec.get("sound") else None)  # the sound patch goes into this VM's copy only
+            macboxvm.make_repo(p)
             try:
                 macboxvm.write(p, config.SSH_CONFIG if spec.get("ssh_alias", True) else None)
             except (ValueError, OSError):

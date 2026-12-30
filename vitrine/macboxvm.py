@@ -135,7 +135,7 @@ def plan(spec, existing, default_env, conf_dir, source=None):
         {
             "MACBOX_HOME": os.path.join(root, "home"),
             "MACBOX_IMAGE": f"macbox-{name}:run",
-            "MACBOX_AUDIO": "on" if spec.get("sound") else "off",  # sound: this VM's own choice
+            "MACBOX_AUDIO": "off",  # sound is switched on after setup, per VM
             "MACBOX_VM": name,
             "MACBOX_CONTAINER": f"macbox-{name}",
             "MACBOX_SSH_HOST": f"macbox-{name}",
@@ -156,22 +156,16 @@ def plan(spec, existing, default_env, conf_dir, source=None):
         "root": root,
         "repo": os.path.join(root, "repo"),
         "source": source,
-        "sound": bool(spec.get("sound")),
     }
 
 
-def make_repo(p, apply_patch=None):
-    """This VM's own copy of macbox: a clone of the source checkout (committed state, no shared objects). apply_patch(repo) -> (ok, error) adds the sound patch to that copy only."""
+def make_repo(p):
+    """This VM's own copy of macbox: a clone of the source checkout (committed state, no shared objects)."""
     os.makedirs(p["root"], exist_ok=True)
     r = subprocess.run(["git", "clone", "-q", "--no-hardlinks", p["source"], p["repo"]], capture_output=True, text=True)
     if r.returncode != 0:
         shutil.rmtree(p["root"], ignore_errors=True)
         raise ValueError("git clone of the macbox checkout failed: " + (r.stderr or r.stdout).strip())
-    if p["sound"] and apply_patch:
-        good, err = apply_patch(p["repo"])
-        if not good:
-            shutil.rmtree(p["root"], ignore_errors=True)
-            raise ValueError("the sound patch could not be installed in this VM's copy of macbox: " + err)
 
 
 def block(p):

@@ -2,7 +2,6 @@
 
 import os
 import re
-import subprocess
 
 from PySide6 import QtCore, QtWidgets
 
@@ -59,7 +58,6 @@ class NewVmDialog(QtWidgets.QDialog):
         self.mb_copy.setChecked(True)
         self.mb_ssh = QtWidgets.QCheckBox("Add an ssh alias for it to ~/.ssh/config")
         self.mb_ssh.setChecked(True)
-        self.mb_sound = QtWidgets.QCheckBox("Sound for this VM")
         self.report = QtWidgets.QLabel("", objectName="hint", wordWrap=True)
         self.report.setTextInteractionFlags(Q.TextSelectableByMouse)
         self.start_after = False
@@ -127,10 +125,8 @@ class NewVmDialog(QtWidgets.QDialog):
                 "Needs room for all of that plus the disk."
             ),
         )
-        self.sound_note = hint("")
-        self.g_sound = G("Optional extra", self.mb_sound, self.sound_note)
         self.g_where = G("Where", ("Folder", hrow(self.folder, b_dir)))
-        for g in (self.g_os, self.g_hw, self.g_mb, self.g_sound, self.g_where):
+        for g in (self.g_os, self.g_hw, self.g_mb, self.g_where):
             lay.addWidget(g)
         lay.addStretch()
         self.report.setContentsMargins(28, 0, 28, 0)
@@ -160,7 +156,6 @@ class NewVmDialog(QtWidgets.QDialog):
             self.mb_res.textChanged,
             self.mb_copy.toggled,
             self.mb_ssh.toggled,
-            self.mb_sound.toggled,
         ):
             sig.connect(self.refresh)
         self.apply_preset(self.os.currentText())
@@ -182,26 +177,6 @@ class NewVmDialog(QtWidgets.QDialog):
         if c.get("uefi"):
             self.fw.setCurrentIndex(1)
 
-    def update_sound(self):
-        """The sound patch is a separate, optional choice, goes into this VM's own copy of macbox, and says it is not part of macbox."""
-        src = macboxvm.checkout()
-        can = (
-            bool(src)
-            and subprocess.run(["git", "-C", src, "apply", "--cached", "--check", macboxvm.AUDIO_PATCH], capture_output=True).returncode == 0
-        )
-        base = (
-            "Not part of the original macbox project, and macbox does not support it. It goes into this VM's own copy of macbox only (a patch to one file, macbox) and adds a virtio-sound device; "
-            "other VMs and your own macbox checkout are not touched."
-        )
-        self.mb_sound.setEnabled(can)
-        if can:
-            self.mb_sound.setText("Sound for this VM: install the optional patch (not part of macbox)")
-            self.sound_note.setText(base)
-        else:
-            self.mb_sound.setChecked(False)
-            self.mb_sound.setText("Sound: not available")
-            self.sound_note.setText(("The sound patch does not apply to this macbox version. " if src else "Install macbox first. ") + base)
-
     def is_macbox(self):
         return self.os.currentText() == MACOS_TYPE
 
@@ -213,7 +188,6 @@ class NewVmDialog(QtWidgets.QDialog):
         self.g_hw.setVisible(not mb)
         self.g_where.setVisible(not mb)
         self.g_mb.setVisible(mb)
-        self.g_sound.setVisible(mb)
         QtCore.QTimer.singleShot(0, lambda: fit_dialog(self, self.sa))
         self.buttons[0].setText("Create" if not mb else "Add, install later")
         self.buttons[1].setText("Create and start" if not mb else "Build and install macOS")
@@ -242,7 +216,6 @@ class NewVmDialog(QtWidgets.QDialog):
                 "resolution": self.mb_res.text().strip(),
                 "copy_settings": self.mb_copy.isChecked(),
                 "ssh_alias": self.mb_ssh.isChecked(),
-                "sound": self.mb_sound.isChecked(),
             }
         p = qemuvm.PRESETS[self.os.currentText()]
         return {
@@ -272,7 +245,6 @@ class NewVmDialog(QtWidgets.QDialog):
                 block.append(f"There is already a VM called {s['name']}.")
             if not s["name"]:
                 block = ["Give the VM a name."]
-            self.update_sound()
             ex = macboxvm.installs(config.ENV_PATH)
             note = [
                 f"Own folder ~/.local/share/vitrine/macbox/{s['name'] or '...'}, image macbox-{s['name'] or '...'}:run, container macbox-{s['name'] or '...'}, ssh alias macbox-{s['name'] or '...'}, ports {macboxvm.free_port(2227, {i['ssh_port'] for i in ex})} (ssh) and {macboxvm.free_port(6082, {i['screen_port'] for i in ex})} (screen)."

@@ -192,18 +192,7 @@ ok(
     and "ask me before changing the host" in p0.lower()
     and "Do not add anything beyond what the documentation describes" in p0,
 )
-ok("prompt without the sound option never mentions it", "sound patch" not in p0 and "macbox-audio.patch" not in p0)
-sd.sound.setChecked(True)
-p1 = sd.prompt.toPlainText()
-ok(
-    "prompt with the sound option: patch path, marked NOT supported, nothing else",
-    "macbox-audio.patch" in p1
-    and "NOT supported by the macbox project" in p1
-    and "Offer nothing else beyond the documentation" in p1
-    and os.path.exists(macboxvm.AUDIO_PATCH),
-)
-sd.sound.setChecked(False)
-ok("sound option toggles back", sd.prompt.toPlainText() == p0)
+ok("the setup prompt leaves sound out: it is switched on after setup", "sound" not in p0.lower())
 sd.findChildren(QtWidgets.QPushButton)[0].click()
 ok("Copy prompt", QtWidgets.QApplication.clipboard().text() == p0)
 sd.grab().save(SP + "/ui-setup.png")

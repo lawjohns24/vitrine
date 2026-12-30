@@ -6,12 +6,12 @@ import shutil
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from .. import config, macboxvm
+from .. import config
 from ..host import terminal_argv
 from ..widgets import hint
 
 
-def setup_prompt(sound):
+def setup_prompt():
     """The prompt that asks an AI agent to set macbox up from the project's own documentation, and nothing else."""
     s = (
         f"Set up macbox on this machine: {config.MACBOX_URL}. Follow its AGENTS.md and ask me before changing the host.\n\n"
@@ -21,14 +21,7 @@ def setup_prompt(sound):
         "- Never ask for a password in chat and never put one on a command line. The Apple licence screens and the Apple Account are mine to click through.\n"
         "- Done means macbox status shows the VM running. Vitrine (the viewer) finds a macbox VM by itself, so there is nothing to attach.\n"
     )
-    if sound:
-        s += (
-            f"- The one thing outside the documentation you may offer, last and only if I say yes: a local sound patch for macbox at {macboxvm.AUDIO_PATCH}. "
-            "It is NOT supported by the macbox project, and you must say so when you offer it. Apply it with git apply from the macbox checkout; "
-            "git checkout macbox undoes it. Sound is per VM: it only takes effect for a VM whose macbox config has MACBOX_AUDIO=on. Offer nothing else beyond the documentation.\n"
-        )
-    else:
-        s += "- Do not add anything beyond what the documentation describes.\n"
+    s += "- Do not add anything beyond what the documentation describes.\n"
     return s
 
 
@@ -39,9 +32,7 @@ class SetupDialog(QtWidgets.QDialog):
         super().__init__(parent)
         self.setWindowTitle("Set up macbox")
         self.resize(760, 640)
-        self.sound = QtWidgets.QCheckBox("Let the agent offer the optional sound patch (not supported by the macbox project)")
         self.prompt = QtWidgets.QPlainTextEdit(readOnly=True)
-        self.sound.toggled.connect(lambda: self.prompt.setPlainText(setup_prompt(self.sound.isChecked())))
         copy, run, gh, close = (
             QtWidgets.QPushButton("Copy prompt"),
             QtWidgets.QPushButton("Run with Claude Code in a terminal"),
@@ -65,7 +56,6 @@ class SetupDialog(QtWidgets.QDialog):
                 "from the docs and asks before changing your machine. When macbox is running, Vitrine attaches the VM by itself."
             )
         )
-        lay.addWidget(self.sound)
         lay.addWidget(self.prompt, 1)
         bar = QtWidgets.QHBoxLayout()
         for b in (copy, run, gh):
@@ -73,7 +63,7 @@ class SetupDialog(QtWidgets.QDialog):
         bar.addStretch()
         bar.addWidget(close)
         lay.addLayout(bar)
-        self.prompt.setPlainText(setup_prompt(False))
+        self.prompt.setPlainText(setup_prompt())
 
     def run_agent(self):
         os.makedirs(config.CACHE_DIR, exist_ok=True)
