@@ -75,6 +75,7 @@ Architecture: all
 Maintainer: $maintainer
 Section: utils
 Priority: optional
+Homepage: https://github.com/lawjohns24/vitrine
 Depends: python3 (>= 3.10), python3-venv, libgl1, libegl1, libxkbcommon-x11-0, libfontconfig1, libdbus-1-3, libglib2.0-0, libx11-xcb1, libxcb-cursor0, libxcb-icccm4,
  libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-util1, libxcb-xfixes0, libxcb-xkb1
 Recommends: qemu-system-x86, qemu-utils, ovmf, swtpm, openssh-client

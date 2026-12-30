@@ -13,6 +13,8 @@ all from one window. It was built to manage QEMU VMs and the [**macbox**](https:
 
 Vitrine is its own project. It is not part of macbox, and it never sends anything to it or to anyone else.
 
+Project page and source: https://github.com/lawjohns24/vitrine · Report a problem: https://github.com/lawjohns24/vitrine/issues
+
 ## Contents
 - [Requirements](#requirements)
 - [Install](#install): [easy setup](#easy-setup-recommended), [manual](#manual-setup) or a [package](#packages)
@@ -60,13 +62,13 @@ a GPU with Mesa's Vulkan driver (Intel, or AMD), 16 GB of RAM or more, about 150
 You do not need to clone anything. Download `setup.sh` by itself and run it; it downloads just the files Vitrine needs (no tests or docs), sets everything up, and can update it later.
 
 ```sh
-curl -fsSLO <raw URL of setup.sh in this repository>      # or: wget <the same URL>
-bash setup.sh --repo <this repository's git URL>
+curl -fsSLO https://raw.githubusercontent.com/lawjohns24/vitrine/main/setup.sh      # or: wget https://raw.githubusercontent.com/lawjohns24/vitrine/main/setup.sh
+bash setup.sh
 ```
 
 Read the script before you run it if you like; it is plain shell. It can also be piped in, which asks its questions on your terminal
-(or uses the defaults when there is none): `curl -fsSL <raw URL of setup.sh> | bash -s -- --repo <git URL>`.
-Once the repository's address is written into the `DEFAULT_REPO` line at the top of `setup.sh` (or `VITRINE_REPO` is set), `--repo` is not needed.
+(or uses the defaults when there is none): `curl -fsSL https://raw.githubusercontent.com/lawjohns24/vitrine/main/setup.sh | bash`.
+It downloads from https://github.com/lawjohns24/vitrine; use `--repo URL` (or set `VITRINE_REPO`) for a fork or a mirror.
 
 Already have a clone? Run `./setup.sh` in it: the same script installs that copy.
 
@@ -86,7 +88,7 @@ The script checks what Vitrine needs, asks a few questions, and then installs wi
 | `-v`, `--verbose` | show all output as it happens, instead of the progress bar |
 | `-y`, `--yes` | ask nothing, use the defaults |
 | `-d DIR`, `--dir DIR` | the install folder (skips that question) |
-| `--repo URL` | where to download Vitrine from when the script is on its own (or set `VITRINE_REPO`) |
+| `--repo URL` | where to download Vitrine from when the script is on its own (default: https://github.com/lawjohns24/vitrine.git; or set `VITRINE_REPO`) |
 | `-h`, `--help` | usage |
 
 The full output of every step is always kept in `~/.cache/vitrine/setup.log`; if a step fails, the script shows its last lines and that path. The install folder is a git checkout, so running `setup.sh` again (or **Help > Check for updates**, see [Updates](#updates)) brings it up to date and keeps its `.venv`.
@@ -117,7 +119,7 @@ sudo pacman -S python libglvnd mesa libxkbcommon-x11 fontconfig dbus glib2 libx1
 Then get Vitrine and give it its own virtual environment:
 
 ```sh
-git clone <this repository's URL> vitrine
+git clone https://github.com/lawjohns24/vitrine.git vitrine
 cd vitrine
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt

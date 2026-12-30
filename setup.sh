@@ -5,8 +5,8 @@
 set -u -o pipefail
 export GIT_TERMINAL_PROMPT=0   # a private repository must work through ssh keys or a credential helper; never wait for a prompt the progress bar hides
 
-# Where a standalone run downloads Vitrine from. Set this to the repository's URL once it is published (or pass --repo / set VITRINE_REPO).
-DEFAULT_REPO=""
+# Where a standalone run downloads Vitrine from (override with --repo or VITRINE_REPO, for a fork or a mirror).
+DEFAULT_REPO="https://github.com/lawjohns24/vitrine.git"
 
 usage() {
   cat <<'EOF'
@@ -16,7 +16,7 @@ Checks what Vitrine needs, asks a few questions (every one has a default), then 
 Run from a clone it installs that copy; run on its own it downloads Vitrine first (needs git).
 
   -d, --dir DIR   install folder (default: ~/apps/vitrine)
-  --repo URL      where to download Vitrine from, when run on its own (or set VITRINE_REPO)
+  --repo URL      where to download Vitrine from, when run on its own (default: https://github.com/lawjohns24/vitrine.git)
   -y, --yes       do not ask anything: use the defaults (and DIR from -d)
   -v, --verbose   show all output instead of a progress bar
   -h, --help      this text

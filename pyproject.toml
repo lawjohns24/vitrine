@@ -16,6 +16,11 @@ classifiers = [
     "Topic :: System :: Emulators",
 ]
 
+[project.urls]
+Homepage = "https://github.com/lawjohns24/vitrine"
+Repository = "https://github.com/lawjohns24/vitrine.git"
+Issues = "https://github.com/lawjohns24/vitrine/issues"
+
 [project.gui-scripts]
 vitrine = "vitrine.__main__:main"
 
