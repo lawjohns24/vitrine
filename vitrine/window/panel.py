@@ -20,7 +20,9 @@ from .settings import SettingsMixin
 from .updates import UpdatesMixin
 
 
-class Panel(MenusMixin, SettingsMixin, InventoryMixin, DevicesMixin, MacboxMixin, GuestMixin, LifecycleMixin, QuitMixin, UpdatesMixin, QtWidgets.QMainWindow):
+class Panel(
+    MenusMixin, SettingsMixin, InventoryMixin, DevicesMixin, MacboxMixin, GuestMixin, LifecycleMixin, QuitMixin, UpdatesMixin, QtWidgets.QMainWindow
+):
     """The main window: a sidebar of VMs, and a main area that shows a VM's setup, its screen, or a message."""
 
     def __init__(self):

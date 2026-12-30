@@ -28,7 +28,7 @@ Vitrine is its own project. It is not part of macbox, and it never sends anythin
 
 ## Requirements
 
-Developed and tested on **Linux Mint 22 (Ubuntu 24.04 base), X11, Python 3.12, QEMU 8.2, PySide6 6.12**. Other Linux distributions should work with the same tools under different package names.
+Developed and tested on **Linux Mint 22 (Ubuntu 24.04 base), X11, Python 3.12, QEMU 8.2, PySide6 6.12**. `setup.sh` also installs and starts Vitrine on **Fedora** and **Rocky Linux 9** (Red Hat family, `dnf`) and **Arch Linux** (`pacman`); that was checked in containers, so KVM, a real desktop session and running VMs were only tried on Mint. Other distributions need the same tools under their own package names.
 Wayland sessions have not been tested.
 
 | What | Needed for | Notes |
@@ -36,7 +36,7 @@ Wayland sessions have not been tested.
 | Linux, x86-64 | everything | |
 | Python 3.10 or newer, with `venv` | the app | tested on 3.12 |
 | PySide6 (Qt 6) | the app | installed into the project's virtual environment by `requirements.txt` |
-| `qemu-system-x86` | creating and starting x86 VMs | not needed if you only attach to VMs that something else runs |
+| `qemu-system-x86` (Fedora: `qemu-system-x86-core`; Red Hat, Rocky, Alma: `qemu-kvm`) | creating and starting x86 VMs | not needed if you only attach to VMs that something else runs |
 | `qemu-utils` (`qemu-img`) | creating disks | |
 | KVM (`/dev/kvm`, your user in the `kvm` group) | fast VMs | without it QEMU emulates (slow); Vitrine falls back to that |
 | `ovmf` | UEFI VMs (Windows 11, modern Linux) | |
@@ -44,7 +44,7 @@ Wayland sessions have not been tested.
 | `openssh-client` | stop, clipboard and file transfer for VMs that have an ssh host | |
 | `pulseaudio-utils` (`pactl`) | muting a VM on the host | optional |
 | `libvirt-clients` (`virsh`) | importing libvirt domains | optional |
-| `libxcb-cursor0` | Qt 6 on X11 | Qt will not start without it on Debian/Ubuntu |
+| Qt's system libraries: X11 (`libxcb-cursor`, `libxkbcommon-x11`, ...), OpenGL, fontconfig | the window | `setup.sh` checks and installs them; a desktop install usually has most already |
 | `git` | downloading and updating Vitrine, macOS VMs, the sound patch | needed to download with `setup.sh` on its own and for self-updates; otherwise optional |
 | macbox | macOS VMs | optional, see below |
 
@@ -72,10 +72,10 @@ Already have a clone? Run `./setup.sh` in it: the same script installs that copy
 
 The script checks what Vitrine needs, asks a few questions, and then installs with a progress bar. Every question has a default, so pressing Enter through all of them gives a normal install.
 
-1. **Checks this computer:** Python 3.10+ and its `venv` module, Qt's `libxcb-cursor`, QEMU, `qemu-img`, `ssh`, UEFI firmware, `swtpm`, KVM access, `git` (needed to download Vitrine when the script is on its own), and the optional `virsh` and `pactl`. It also says whether macbox was found.
+1. **Checks this computer:** Python 3.10+ and its `venv` module (it finds `python3.12` and friends when the default `python3` is older, as on Rocky 9), Qt's system libraries, QEMU, `qemu-img`, `ssh`, UEFI firmware, `swtpm`, KVM access, `git` (needed to download Vitrine when the script is on its own), and the optional `virsh` and `pactl`. It also says whether macbox was found.
 2. **Asks:**
    - the **install folder** (default `~/apps/vitrine`; the clone itself is used if you pick its own folder);
-   - whether to **install missing packages** with `sudo apt` (default yes), and separately the optional ones (default no). On a system without `apt` it lists what to install with your own package manager;
+   - whether to **install missing packages** with `sudo` and your package manager (default yes), and separately the optional ones (default no). It knows **apt** (Debian, Ubuntu, Mint), **dnf** and **yum** (Fedora, Red Hat, Rocky, Alma) and **pacman** (Arch, Manjaro, EndeavourOS); on anything else it lists what is missing and what each is for;
    - whether to **add you to the `kvm` group**, if KVM is there but you cannot use it (default yes; log out and in afterwards);
    - whether to add Vitrine to the **application menu** (Office) (default yes);
    - whether to put a **`vitrine` command** in `~/.local/bin` (default yes).
@@ -94,13 +94,24 @@ It never touches your VMs or your macbox install.
 
 ### Manual setup
 
-Debian, Ubuntu and Linux Mint:
+Install the packages for your distribution (the Qt libraries are only missing on minimal installs), then add yourself to the `kvm` group (`sudo usermod -aG kvm "$USER"`, then log out and in) if `/dev/kvm` is not usable:
 
 ```sh
-sudo apt install python3 python3-venv libxcb-cursor0 \
-                 qemu-system-x86 qemu-utils ovmf swtpm openssh-client \
-                 pulseaudio-utils libvirt-clients git
-sudo usermod -aG kvm "$USER"       # then log out and in again, for KVM
+# Debian, Ubuntu, Linux Mint
+sudo apt install python3 python3-venv libgl1 libegl1 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 libglib2.0-0 libx11-xcb1 \
+                 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render0 libxcb-render-util0 \
+                 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-util1 libxcb-xfixes0 libxcb-xkb1 \
+                 qemu-system-x86 qemu-utils ovmf swtpm openssh-client pulseaudio-utils libvirt-clients git
+
+# Fedora (on Red Hat, Rocky, Alma: python3.12 instead of python3, and qemu-kvm instead of qemu-system-x86-core)
+sudo dnf install python3 python3-pip mesa-libGL mesa-libEGL libxkbcommon-x11 fontconfig dbus-libs glib2 libX11-xcb libxcb \
+                 xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
+                 qemu-system-x86-core qemu-img edk2-ovmf swtpm openssh-clients pulseaudio-utils libvirt-client git
+
+# Arch, Manjaro, EndeavourOS
+sudo pacman -S python libglvnd mesa libxkbcommon-x11 fontconfig dbus glib2 libx11 libxcb xcb-util xcb-util-cursor xcb-util-image \
+               xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
+               qemu-system-x86 qemu-img edk2-ovmf swtpm openssh libpulse libvirt git
 ```
 
 Then get Vitrine and give it its own virtual environment:
@@ -112,7 +123,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Nothing is installed system-wide by Vitrine. If a tool it needs is missing, the dialog that needs it names the package and the `apt` command.
+Nothing is installed system-wide by Vitrine. If a tool it needs is missing, the dialog that needs it names the package and the install command for your package manager (`apt`, `dnf`, `yum` or `pacman`).
 
 #### Add it to the application menu (optional)
 
@@ -144,7 +155,7 @@ python3 -m build --wheel                          # dist/vitrine-<version>-py3-n
 pipx install dist/vitrine-*.whl                   # or: python3 -m pip install dist/vitrine-*.whl
 ```
 
-That installs a `vitrine` command and PySide6, and bundles the sound patch. Upgrade with `pipx upgrade`/`pip install -U`, remove with `pipx uninstall vitrine`/`pip uninstall vitrine`. The Qt libraries (`libxcb-cursor0`) and QEMU still come from your distribution.
+That installs a `vitrine` command and PySide6, and bundles the sound patch. Upgrade with `pipx upgrade`/`pip install -U`, remove with `pipx uninstall vitrine`/`pip uninstall vitrine`. Qt's system libraries and QEMU still come from your distribution.
 
 **Debian package** (Debian, Ubuntu, Linux Mint):
 
@@ -154,7 +165,7 @@ sudo apt install ./dist/vitrine_*.deb             # apt also installs the depend
 sudo apt remove vitrine                           # removes it, including its private PySide6 environment
 ```
 
-The package holds Vitrine's own files under `/usr/lib/vitrine`, a `vitrine` command, the menu entry and the icon. Its dependencies are Python 3.10+, `python3-venv` and `libxcb-cursor0`; QEMU, `ovmf`, `swtpm` and `openssh-client` are recommended.
+The package holds Vitrine's own files under `/usr/lib/vitrine`, a `vitrine` command, the menu entry and the icon. Its dependencies are Python 3.10+, `python3-venv` and the system libraries Qt needs; QEMU, `ovmf`, `swtpm` and `openssh-client` are recommended.
 When the package is configured it downloads PySide6 from PyPI into a private virtual environment (`/usr/lib/vitrine/venv`), the Qt version Vitrine is tested with, so the machine needs network access at that moment;
 if it does not, run `sudo dpkg --configure vitrine` once it does. Set the maintainer line with `VITRINE_MAINTAINER="Name <mail>"` when building, and the version in `vitrine/_version.py`.
 
@@ -258,7 +269,7 @@ when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the co
 
 ## Troubleshooting
 
-- **"Could not load the Qt platform plugin xcb"**: install `libxcb-cursor0`.
+- **"Could not load the Qt platform plugin xcb"**, or a `lib... cannot open shared object file` error: a system library Qt needs is missing. Run `setup.sh` again (it checks them and installs what is missing), or install `libxcb-cursor0` (Debian family) / `xcb-util-cursor` (Fedora, Arch) and the others from the manual setup list. `ldd .venv/lib/python3*/site-packages/PySide6/Qt/plugins/platforms/libqxcb.so | grep "not found"` names what is missing.
 - **A VM stays grey**: nothing is listening on its QMP socket. Start the VM, or check the `qmp` path in its settings.
 - **A VM is green but shows no screen**: `frame_dir` must be a folder QEMU can write to and you can read.
 - **KVM is slow or missing**: check `ls -l /dev/kvm` and that you are in the `kvm` group (log out and in again after adding yourself).
@@ -304,6 +315,7 @@ and `lifecycle_live.py` reboots it several times. The others stub macbox.
 | `ui_macbox.py` | extra macOS installs, with a stubbed macbox |
 | `ui_setup.py` | empty list, auto-attach, Add VM, setup prompt, sound offer |
 | `ui_quit.py` | the quit question: keep running, shut down, cancel |
+| `hints.py` | install hints for apt, dnf, yum and pacman, Red Hat's `qemu-kvm`, the Arch firmware path |
 | `ui_updates.py` | check, Update, weekly check, auto-update and the alert, against a real git remote and a real running QEMU that must stay up |
 | `ui_menus.py`, `ui_dialogs.py` | menus, quick bar, Settings and Monitor, small screens |
 | `generic_vm.py`, `input_xephyr.py`, `lifecycle_live.py` | a plain QEMU VM, real X input, the live macOS VM |

@@ -135,7 +135,9 @@ class UpdatesMixin:
 
     def _alert_box(self, text, names, confirm):
         many = len(names) > 1
-        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Question if confirm else QtWidgets.QMessageBox.Information, "Vitrine update", text, parent=self)
+        box = QtWidgets.QMessageBox(
+            QtWidgets.QMessageBox.Question if confirm else QtWidgets.QMessageBox.Information, "Vitrine update", text, parent=self
+        )
         box.setInformativeText(
             f"{len(names)} virtual machine{'s are' if many else ' is'} running: {', '.join(names)}.\n\n"
             "Updating Vitrine does not close or stop " + ("them" if many else "it") + ". Restart Vitrine afterwards to use the new version."

@@ -82,25 +82,81 @@ ask_text() {  # ask_text "question" default -> $REPLY
   case $REPLY in /*) ;; *) REPLY=$PWD/$REPLY ;; esac
 }
 
+# ---------------------------------------------------------------- the package manager
+PM=none
+if have apt-get; then PM=apt; elif have dnf; then PM=dnf; elif have yum; then PM=yum; elif have pacman; then PM=pacman; fi
+OSID=$(. /etc/os-release 2>/dev/null && echo "${ID:-}")
+
+# What to install, by package manager. The keys are what Vitrine needs; vitrine/host.py keeps a matching table for the app's own hints.
+pkgname() {  # pkgname KEY -> the package that provides it here (empty: nothing to install)
+  local pm=$PM el=0
+  [ "$pm" = yum ] && pm=dnf
+  case $OSID in rhel|centos|rocky|almalinux|ol) el=1 ;; esac   # Red Hat and its rebuilds: qemu-kvm, and a default Python that is too old
+  case $pm:$1 in
+    apt:python) echo python3 ;;
+    dnf:python) if [ $el = 1 ]; then echo python3.12; else echo python3; fi ;;
+    pacman:python) echo python ;;
+    apt:venv) echo python3-venv ;;
+    dnf:venv) echo python3-pip ;;
+    pacman:venv) echo python ;;
+    apt:qtlibs) echo libgl1 libegl1 libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 libglib2.0-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render0 libxcb-render-util0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-util1 libxcb-xfixes0 libxcb-xkb1 ;;
+    dnf:qtlibs) echo mesa-libGL mesa-libEGL libxkbcommon-x11 fontconfig dbus-libs glib2 libX11-xcb libxcb xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm ;;
+    pacman:qtlibs) echo libglvnd mesa libxkbcommon-x11 fontconfig dbus glib2 libx11 libxcb xcb-util xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm ;;
+    apt:qemu|pacman:qemu) echo qemu-system-x86 ;;
+    dnf:qemu) if [ $el = 1 ]; then echo qemu-kvm; else echo qemu-system-x86-core; fi ;;
+    apt:qemu-img) echo qemu-utils ;;
+    dnf:qemu-img|pacman:qemu-img) echo qemu-img ;;
+    apt:ssh) echo openssh-client ;;
+    dnf:ssh) echo openssh-clients ;;
+    pacman:ssh) echo openssh ;;
+    apt:ovmf) echo ovmf ;;
+    dnf:ovmf|pacman:ovmf) echo edk2-ovmf ;;
+    *:swtpm) [ "$pm" = none ] || echo swtpm ;;
+    apt:virsh) echo libvirt-clients ;;
+    dnf:virsh) echo libvirt-client ;;
+    pacman:virsh) echo libvirt ;;
+    apt:pactl|dnf:pactl) echo pulseaudio-utils ;;
+    pacman:pactl) echo libpulse ;;
+    *:git) [ "$pm" = none ] || echo git ;;
+  esac
+}
+
 desc() {
   case $1 in
-    python3) echo "Python" ;;
-    python3-venv) echo "Python virtual environments" ;;
-    libxcb-cursor0) echo "Qt on X11" ;;
-    qemu-system-x86) echo "run x86 VMs" ;;
-    qemu-utils) echo "make VM disks" ;;
-    openssh-client) echo "stop VMs, clipboard and files over ssh" ;;
+    python) echo "Python 3.10 or newer" ;;
+    venv) echo "Python virtual environments" ;;
+    qtlibs) echo "the system libraries Qt needs: X11, OpenGL, fonts" ;;
+    qemu) echo "run x86 VMs" ;;
+    qemu-img) echo "make VM disks (qemu-img)" ;;
+    ssh) echo "stop VMs, clipboard and files over ssh" ;;
     ovmf) echo "UEFI VMs (Windows 11, modern Linux)" ;;
     swtpm) echo "a TPM, for Windows 11" ;;
-    libvirt-clients) echo "import libvirt VMs" ;;
-    pulseaudio-utils) echo "mute a VM on this computer" ;;
+    virsh) echo "import libvirt VMs (virsh)" ;;
+    pactl) echo "mute a VM on this computer (pactl)" ;;
     git) echo "download and update Vitrine, macOS VMs" ;;
   esac
 }
 
+show_wanted() {  # show_wanted KEY... : the package names, or what each is for when this computer's package manager is not one we know
+  local k n
+  for k in "$@"; do
+    n=$(pkgname "$k" | tr '\n' ' ')
+    if [ -n "$n" ]; then printf '    - %s(%s)\n' "$n" "$(desc "$k")"; else printf '    - %s\n' "$(desc "$k")"; fi
+  done
+}
+
+pick_python() {  # pick_python [venv] -> the first Python 3.10+ (with venv and ensurepip when asked), found by name
+  local p mods=sys
+  [ "${1:-}" = venv ] && mods='sys, venv, ensurepip'
+  for p in python3 python3.13 python3.12 python3.11 python3.10; do
+    if have "$p" && "$p" -c "import $mods; sys.exit(sys.version_info < (3, 10))" 2>/dev/null; then echo "$p"; return 0; fi
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------- dependency check
 NEED=() REQ=() OPT=() KVM_FIX=0
-report() {  # report ok|req|rec|opt|warn|info "text" [package]
+report() {  # report ok|req|rec|opt|warn|info "text" [key]
   local tag
   case $1 in
     ok)   tag="${G}[ ok ]$N" ;;
@@ -116,21 +172,24 @@ report() {  # report ok|req|rec|opt|warn|info "text" [package]
 echo "${B}Checking this computer${N}"
 [ "$(uname -s)" = Linux ] || { echo "Vitrine needs Linux." >&2; exit 1; }
 [ "$(uname -m)" = x86_64 ] || report warn "CPU is $(uname -m): only x86-64 has been tested"
+[ "$PM" = none ] && report warn "no apt, dnf, yum or pacman found: missing tools will be listed, not installed"
 
-if have python3 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
-  report ok "Python $(python3 -c 'import platform; print(platform.python_version())')"
-else
-  report req "Python 3.10 or newer" python3
-fi
-if have python3 && python3 -c 'import venv, ensurepip' 2>/dev/null; then report ok "Python venv module"; else report req "Python venv module" python3-venv; fi
+if py=$(pick_python); then report ok "Python $("$py" -c 'import platform; print(platform.python_version())')"; else report req "Python 3.10 or newer" python; fi
+if pick_python venv >/dev/null; then report ok "Python venv module"; else report req "Python venv module" venv; fi
 
-ld=$( (/sbin/ldconfig -p || ldconfig -p) 2>/dev/null )
-case $ld in *libxcb-cursor.so*) report ok "libxcb-cursor (Qt on X11)" ;; *) report rec "libxcb-cursor (Qt on X11)" libxcb-cursor0 ;; esac
-have qemu-system-x86_64 && report ok "QEMU (qemu-system-x86_64)" || report rec "QEMU (qemu-system-x86_64)" qemu-system-x86
-have qemu-img && report ok "qemu-img" || report rec "qemu-img" qemu-utils
-have ssh && report ok "ssh" || report rec "ssh" openssh-client
+ld=$( (/sbin/ldconfig -p || /usr/sbin/ldconfig -p || ldconfig -p) 2>/dev/null )
+qt_missing=''   # the libraries Qt's X11 plugin loads, by soname (ldd on the plugin lists them)
+for lib in libGL.so.1 libEGL.so.1 libxkbcommon.so.0 libxkbcommon-x11.so.0 libfontconfig.so.1 libdbus-1.so.3 libglib-2.0.so.0 libX11-xcb.so.1 libxcb-cursor.so.0 libxcb-icccm.so.4 \
+           libxcb-image.so.0 libxcb-keysyms.so.1 libxcb-randr.so.0 libxcb-render.so.0 libxcb-render-util.so.0 libxcb-shape.so.0 libxcb-shm.so.0 libxcb-sync.so.1 libxcb-util.so.1 \
+           libxcb-xfixes.so.0 libxcb-xkb.so.1; do
+  case $ld in *"$lib"*) ;; *) qt_missing="$qt_missing $lib" ;; esac
+done
+if [ -z "$qt_missing" ]; then report ok "Qt's system libraries (X11, OpenGL, fonts)"; else report rec "Qt's system libraries (X11, OpenGL, fonts): missing$qt_missing" qtlibs; fi
+if have qemu-system-x86_64 || [ -x /usr/libexec/qemu-kvm ]; then report ok "QEMU (qemu-system-x86_64)"; else report rec "QEMU (qemu-system-x86_64)" qemu; fi
+have qemu-img && report ok "qemu-img" || report rec "qemu-img" qemu-img
+have ssh && report ok "ssh" || report rec "ssh" ssh
 ovmf=0
-for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/ovmf/OVMF_CODE.fd /usr/share/edk2-ovmf/x64/OVMF_CODE.fd; do [ -e "$f" ] && ovmf=1; done
+for f in /usr/share/OVMF/OVMF_CODE*.fd /usr/share/edk2/ovmf/OVMF_CODE*.fd /usr/share/edk2/x64/OVMF_CODE*.fd /usr/share/edk2-ovmf/x64/OVMF_CODE*.fd; do [ -e "$f" ] && ovmf=1; done
 [ $ovmf = 1 ] && report ok "UEFI firmware (OVMF)" || report rec "UEFI firmware (OVMF)" ovmf
 have swtpm && report ok "swtpm (TPM)" || report rec "swtpm (TPM)" swtpm
 if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
@@ -140,16 +199,16 @@ elif [ -e /dev/kvm ]; then
 else
   report warn "no /dev/kvm: VMs would be emulated, which is slow (turn on virtualisation in the BIOS)"
 fi
-have virsh && report ok "virsh (libvirt)" || report opt "virsh (libvirt), to import libvirt VMs" libvirt-clients
-have pactl && report ok "pactl (PulseAudio / PipeWire)" || report opt "pactl, to mute a VM on this computer" pulseaudio-utils
+have virsh && report ok "virsh (libvirt)" || report opt "virsh (libvirt), to import libvirt VMs" virsh
+have pactl && report ok "pactl (PulseAudio / PipeWire)" || report opt "pactl, to mute a VM on this computer" pactl
 if have git; then report ok "git"; elif [ $STANDALONE = 1 ]; then report req "git (to download Vitrine)" git; else report opt "git, to update Vitrine and for macOS VMs" git; fi
 if have macbox || [ -d "$HOME/macbox" ]; then report ok "macbox (for macOS VMs)"; else report info "macbox not found: only needed for macOS VMs (see the README)"; fi
 
 # ---------------------------------------------------------------- questions
-APT=0; have apt-get && APT=1
 SUDO=sudo; CAN_ROOT=1
 if [ "$(id -u)" -eq 0 ]; then SUDO=; elif ! have sudo; then CAN_ROOT=0; fi
-
+case $PM in apt) PM_SUDO="sudo apt" ;; dnf) PM_SUDO="sudo dnf" ;; yum) PM_SUDO="sudo yum" ;; pacman) PM_SUDO="sudo pacman" ;; *) PM_SUDO= ;; esac
+CAN_INSTALL=0; [ "$PM" != none ] && [ $CAN_ROOT = 1 ] && CAN_INSTALL=1
 echo; echo "${B}Setup${N}"
 if [ -n "$DEST" ]; then case $DEST in /*) ;; *) DEST=$PWD/$DEST ;; esac; else ask_text "Install folder?" "$HOME/apps/vitrine"; DEST=$REPLY; fi
 DEST=${DEST%/}
@@ -173,22 +232,26 @@ else
 fi
 fi
 
-INSTALL_PKGS=()
+INSTALL_KEYS=()
 if [ ${#NEED[@]} -gt 0 ]; then
-  echo "  Missing and wanted:"; for p in "${NEED[@]}"; do printf '    - %s (%s)\n' "$p" "$(desc "$p")"; done
-  if [ $APT = 1 ] && [ $CAN_ROOT = 1 ]; then
-    ask "Install them with sudo apt?" Y && INSTALL_PKGS+=("${NEED[@]}")
+  echo "  Missing and wanted:"; show_wanted "${NEED[@]}"
+  if [ $CAN_INSTALL = 1 ]; then
+    ask "Install them with $PM_SUDO?" Y && INSTALL_KEYS+=("${NEED[@]}")
   else
-    echo "  Install these with your package manager (the names are the Debian/Ubuntu ones)."
+    echo "  Install these with your package manager."
   fi
 fi
-for p in "${REQ[@]}"; do
-  case " ${INSTALL_PKGS[*]} " in *" $p "*) ;; *) echo "${R}Cannot continue without $p.${N}" >&2; exit 1 ;; esac
+for k in "${REQ[@]}"; do
+  case " ${INSTALL_KEYS[*]} " in *" $k "*) ;; *) echo "${R}Cannot continue without: $(desc "$k").${N}" >&2; exit 1 ;; esac
 done
-if [ ${#OPT[@]} -gt 0 ] && [ $APT = 1 ] && [ $CAN_ROOT = 1 ]; then
-  echo "  Optional:"; for p in "${OPT[@]}"; do printf '    - %s (%s)\n' "$p" "$(desc "$p")"; done
-  ask "Install these too?" N && INSTALL_PKGS+=("${OPT[@]}")
+if [ ${#OPT[@]} -gt 0 ] && [ $CAN_INSTALL = 1 ]; then
+  echo "  Optional:"; show_wanted "${OPT[@]}"
+  ask "Install these too?" N && INSTALL_KEYS+=("${OPT[@]}")
 fi
+INSTALL_PKGS=()   # the names for this package manager, each once
+for k in "${INSTALL_KEYS[@]}"; do
+  for n in $(pkgname "$k"); do case " ${INSTALL_PKGS[*]} " in *" $n "*) ;; *) INSTALL_PKGS+=("$n") ;; esac; done
+done
 DO_KVM=0
 if [ $KVM_FIX = 1 ] && [ $CAN_ROOT = 1 ]; then ask "Add $(id -un) to the kvm group, for fast VMs (needs sudo; log out and in afterwards)?" Y && DO_KVM=1; fi
 DO_MENU=0; ask "Add Vitrine to the application menu (Office)?" Y && DO_MENU=1
@@ -198,7 +261,13 @@ echo; echo "${B}Ready:${N} install in $DEST$([ $IN_PLACE = 1 ] && echo ' (this f
 ask "Continue?" Y || { echo "Nothing changed."; exit 0; }
 
 # ---------------------------------------------------------------- steps
-s_packages() { $SUDO apt-get update || true; $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y "${INSTALL_PKGS[@]}"; }
+s_packages() {
+  case $PM in
+    apt) $SUDO apt-get update || true; $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y "${INSTALL_PKGS[@]}" ;;
+    dnf|yum) $SUDO "$PM" install -y "${INSTALL_PKGS[@]}" ;;
+    pacman) $SUDO pacman -S --needed --noconfirm "${INSTALL_PKGS[@]}" || { echo "pacman failed. If its package database is out of date, run 'sudo pacman -Syu', then run this script again."; return 1; } ;;
+  esac
+}
 s_kvm() { $SUDO usermod -aG kvm "$(id -un)"; }
 s_fetch() {  # only what Vitrine needs (a sparse checkout: no tests or docs); a later run pulls the changes
   if [ -d "$DEST/.git" ]; then git -C "$DEST" pull --ff-only; return; fi
@@ -206,9 +275,19 @@ s_fetch() {  # only what Vitrine needs (a sparse checkout: no tests or docs); a 
   { git clone --sparse "$REPO" "$DEST" || git clone "$REPO" "$DEST"; } && { git -C "$DEST" sparse-checkout set vitrine bin assets || true; }
 }
 s_copy() { mkdir -p "$DEST" && tar -C "$SRC" --exclude=./.venv --exclude=__pycache__ --exclude='*.pyc' -cf - . | tar -C "$DEST" -xf -; }   # with its .git, so it can update itself
-s_venv() { python3 -m venv "$DEST/.venv"; }
+s_venv() { "$(pick_python venv)" -m venv "$DEST/.venv"; }
 s_pip() { "$DEST/.venv/bin/pip" install --disable-pip-version-check -r "$DEST/requirements.txt"; }
-s_check() { chmod +x "$DEST/bin/vitrine" && QT_QPA_PLATFORM=offscreen PYTHONPATH="$DEST" "$DEST/.venv/bin/python" -c 'import PySide6.QtWidgets, vitrine; print("Vitrine imports fine")'; }
+s_check() {
+  chmod +x "$DEST/bin/vitrine" && QT_QPA_PLATFORM=offscreen PYTHONPATH="$DEST" "$DEST/.venv/bin/python" -c 'import PySide6.QtWidgets, vitrine; print("Vitrine imports fine")' || return
+  # the X11 plugin needs more system libraries than importing Qt does
+  local qt gone
+  qt=$("$DEST/.venv/bin/python" -c 'import os, PySide6; print(os.path.dirname(PySide6.__file__))') || return
+  if have ldd && [ -f "$qt/Qt/plugins/platforms/libqxcb.so" ]; then
+    gone=$(ldd "$qt/Qt/plugins/platforms/libqxcb.so" 2>&1 | awk '/not found/ {printf "%s ", $1}')
+    [ -z "$gone" ] || { echo "Qt's X11 plugin is missing these system libraries: $gone"; return 1; }
+    echo "Qt's X11 plugin finds all its libraries"
+  fi
+}
 s_menu() {
   local d="$HOME/.local/share/applications"
   mkdir -p "$d" && cat >"$d/vitrine.desktop" <<EOF

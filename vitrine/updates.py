@@ -46,7 +46,10 @@ def check():
     if not shutil.which("git"):
         return {"state": "unsupported", "text": "git is not installed, so Vitrine cannot update itself."}
     if not is_checkout():
-        return {"state": "unsupported", "text": "This copy of Vitrine is not a git checkout, so it cannot update itself. If it came from a package, update it with that package manager (apt, pip or pipx); otherwise install it again with setup.sh."}
+        return {
+            "state": "unsupported",
+            "text": "This copy of Vitrine is not a git checkout, so it cannot update itself. If it came from a package, update it with that package manager (apt, dnf, pacman, pip or pipx); otherwise install it again with setup.sh.",
+        }
     try:
         if not _git("remote").stdout.split():
             return {"state": "unsupported", "text": "This checkout has no git remote to update from. Add one with: git remote add origin <url>"}
@@ -71,7 +74,13 @@ def check():
     if ahead:
         return {"state": "blocked", "text": "This checkout has changes of its own that are not on the remote, so it cannot be updated automatically."}
     changes = _git("log", "--format=%s", "-n", "10", f"HEAD..{ref}").stdout.splitlines()
-    return {"state": "available", "ref": ref, "behind": behind, "changes": changes, "text": f"{behind} new change{'s' if behind != 1 else ''} available."}
+    return {
+        "state": "available",
+        "ref": ref,
+        "behind": behind,
+        "changes": changes,
+        "text": f"{behind} new change{'s' if behind != 1 else ''} available.",
+    }
 
 
 def apply(info):
@@ -82,10 +91,22 @@ def apply(info):
         if r.returncode:
             return {"ok": False, "text": "Could not update: " + ((r.stderr or r.stdout).strip()[-300:] or "git merge failed")}
         if "requirements.txt" in _git("diff", "--name-only", old, "HEAD").stdout.split():
-            pip = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "-r", os.path.join(config.REPO_DIR, "requirements.txt")]
+            pip = [
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "-q",
+                "-r",
+                os.path.join(config.REPO_DIR, "requirements.txt"),
+            ]
             p = subprocess.run(pip, capture_output=True, text=True, timeout=PIP_TIMEOUT)
             if p.returncode:
-                return {"ok": False, "text": "Vitrine's files were updated, but its Python packages did not install. Run setup.sh again. " + p.stderr.strip()[-200:]}
+                return {
+                    "ok": False,
+                    "text": "Vitrine's files were updated, but its Python packages did not install. Run setup.sh again. " + p.stderr.strip()[-200:],
+                }
     except (OSError, KeyError, subprocess.SubprocessError) as e:
         return {"ok": False, "text": f"Could not update: {e}"}
     return {"ok": True, "text": f"Updated to {version()}. Restart Vitrine to use the new version."}

@@ -13,6 +13,8 @@ import shutil
 import socket
 import subprocess
 
+from .host import install_hint
+
 HOST = platform.machine()
 PRESETS = {  # what the guest needs to install without extra drivers (SATA + e1000e for Windows; virtio for Linux)
     "Linux": dict(disk="virtio", net="virtio-net-pci", ram=4096, cpus=2, disk_gb=32, uefi=False, tpm=False),
@@ -32,6 +34,8 @@ OVMF = [
     ("/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/OVMF/OVMF_VARS.fd"),
     ("/usr/share/edk2/ovmf/OVMF_CODE.fd", "/usr/share/edk2/ovmf/OVMF_VARS.fd"),
     ("/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"),
+    ("/usr/share/edk2/x64/OVMF_CODE.4m.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"),  # Arch
+    ("/usr/share/edk2/x64/OVMF_CODE.fd", "/usr/share/edk2/x64/OVMF_VARS.fd"),
 ]
 AAVMF = [
     ("/usr/share/AAVMF/AAVMF_CODE.fd", "/usr/share/AAVMF/AAVMF_VARS.fd"),
@@ -41,7 +45,19 @@ AAVMF = [
 
 def arches():
     """Installed guest architectures: [(arch, experimental)]"""
-    return [(a, not v[3]) for a, v in ARCHES.items() if shutil.which(v[0])]
+    return [(a, not v[3]) for a, v in ARCHES.items() if qemu_binary(a)]
+
+
+QEMU_KEYS = {"x86_64": "qemu-x86", "i386": "qemu-x86", "aarch64": "qemu-aarch64", "arm": "qemu-arm", "riscv64": "qemu-riscv64"}
+RHEL_KVM = "/usr/libexec/qemu-kvm"  # Red Hat Enterprise Linux and its rebuilds ship x86 QEMU under this name, off the PATH
+
+
+def qemu_binary(arch):
+    """What runs a guest of this architecture: its qemu-system-* on the PATH, or Red Hat's qemu-kvm for x86. None if neither is installed."""
+    name = ARCHES[arch][0]
+    if shutil.which(name):
+        return name
+    return RHEL_KVM if arch in ("x86_64", "i386") and os.access(RHEL_KVM, os.X_OK) else None
 
 
 def uefi_firmware(arch):
@@ -73,25 +89,21 @@ def problems(spec):
     if not re.fullmatch(r"[A-Za-z0-9._-]+", spec["name"]):
         block.append("The name may use letters, digits, dot, dash and underscore.")
     if arch not in dict(arches()):
-        block.append(
-            f"qemu-system-{arch} is not installed (on Debian/Ubuntu/Mint: sudo apt install qemu-system-{'x86' if arch in ('x86_64', 'i386') else arch if arch != 'riscv64' else 'misc'})."
-        )
+        block.append(f"qemu-system-{arch} is not installed ({install_hint(QEMU_KEYS[arch])}).")
     if not shutil.which("qemu-img") and spec["disk_mode"] == "new":
-        block.append("qemu-img is not installed (sudo apt install qemu-utils).")
+        block.append(f"qemu-img is not installed ({install_hint('qemu-img')}).")
     if spec["disk_mode"] == "existing" and not os.path.isfile(spec.get("disk_path", "")):
         block.append("Choose the existing disk image.")
     if spec.get("iso") and not os.path.isfile(spec["iso"]):
         block.append("The installer ISO is not there.")
     if spec["uefi"] and not uefi_firmware(arch):
         block.append(
-            "UEFI firmware is not installed (sudo apt install ovmf"
-            + (" qemu-efi-aarch64" if arch == "aarch64" else "")
-            + "); choose BIOS or install it."
+            f"UEFI firmware is not installed ({install_hint('ovmf', *(['aavmf'] if arch == 'aarch64' else []))}); choose BIOS or install it."
         )
     if arch in ("aarch64", "arm", "riscv64") and not spec["uefi"] and arch != "riscv64":
         block.append(f"{arch} guests need UEFI firmware.")
     if spec.get("tpm") and not shutil.which("swtpm"):
-        block.append("A TPM needs swtpm (sudo apt install swtpm). Windows 11 needs it; Windows 10 does not.")
+        block.append(f"A TPM needs swtpm ({install_hint('swtpm')}). Windows 11 needs it; Windows 10 does not.")
     if not kvm_ok(arch):
         warn.append("No hardware acceleration (KVM) for this architecture on this machine: the guest runs emulated and will be slow.")
     if ARCHES[arch][3] is False:
@@ -104,6 +116,7 @@ def problems(spec):
 def build_script(spec):
     arch = spec["arch"]
     binary, machine, gpu, _ = ARCHES[arch]
+    binary = qemu_binary(arch) or binary
     x86 = arch in ("x86_64", "i386")
     q = shlex.quote
     kvm = kvm_ok(arch)
