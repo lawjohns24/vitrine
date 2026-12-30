@@ -252,6 +252,7 @@ when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the co
 - **Device icons** (disk, CD/DVD, USB, network) for the selected VM, with quick changes through QMP: insert or eject an ISO, mount an image as a new CD or USB drive, attach a USB device from this computer, connect or disconnect the network.
   Only what was attached from Vitrine can be detached; the VM's own disks are never touched.
 - **View and control:** scaling, absolute mouse, all keys (including Super and Alt+Tab with Capture keys), clipboard and file transfer over ssh, start / pause / restart / stop / force stop, a Monitor window (HMP or raw QMP), per-VM hooks and custom actions.
+- **Light and dark:** follows your desktop's light or dark setting and changes when it does. Settings > Appearance sets Light or Dark instead.
 - **Quick actions bar:** icon-only, floats over the VM screen so it never resizes it. Drag its handle to any edge; pin it open or let it fold into a handle. Settings and Monitor are separate windows.
 - **Sound control for macbox VMs**, and host-side mute (`pactl`) when the VM is playing.
 

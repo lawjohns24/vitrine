@@ -124,6 +124,35 @@ desktop("light")
 desktop("dark")
 check("a forced look ignores the desktop", lambda: T.scheme == "light" and win_light() > 200 or T.scheme)
 
+# Settings > Appearance
+desktop("light")
+if w:
+    w.ui.pop("theme", None)
+    w.apply_theme()
+
+
+def pick(i):
+    try:
+        w.theme_box.setCurrentIndex(i)
+    except AttributeError:
+        pass  # the checks report it
+
+
+saved = lambda: json.load(open(config.CFG_PATH))["ui"].get("theme")
+check("Settings has an Appearance page", lambda: "Appearance" in w.pages)
+check("it starts on following the system", lambda: w.theme_box.currentText() == "Follow the system" or w.theme_box.currentText())
+pick(2)
+check("choosing Dark on a light desktop", lambda: T.scheme == "dark" and saved() == "dark" or (T.scheme, saved()))
+desktop("dark")
+desktop("light")
+check("a chosen look stays when the desktop switches", lambda: T.scheme == "dark")
+pick(1)
+check("choosing Light", lambda: T.scheme == "light" and saved() == "light" or (T.scheme, saved()))
+desktop("dark")
+pick(0)
+check("choosing the system look again follows the desktop", lambda: T.scheme == "dark" and saved() == "system" or (T.scheme, saved()))
+desktop("light")
+check("and keeps following it", lambda: T.scheme == "light")
 if w:
     w.thread.alive = False
     w.thread.wait(3000)

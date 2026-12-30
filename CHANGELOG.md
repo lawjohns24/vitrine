@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Light and dark looks. Vitrine follows the desktop's setting by default and changes with it; Settings > Appearance sets Light or Dark instead.
+- Needs PySide6 6.5 or newer.
+
 ## [0.1.0] - 2026-12-30
 
 First public version.

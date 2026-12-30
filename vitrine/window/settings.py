@@ -98,6 +98,8 @@ class SettingsMixin:
         self.show_stats.toggled.connect(lambda v: (setattr(self.view, "show_stats", v), self.view.update(), self.remember("stats", v)))
         self.hidecur.toggled.connect(lambda v: (self.view.set_cursor_hidden(v), self.remember("hide_cursor", v)))
 
+        add("Appearance", "theme", self._build_appearance())
+
         # Input
         self.ctrl_cmd = QtWidgets.QCheckBox("Ctrl acts as Cmd (Ctrl+C copies, like on a Mac)")
         self.ctrl_cmd.toggled.connect(lambda v: (setattr(self.view, "ctrl_as_cmd", v), self.remember("ctrl_cmd", v)))

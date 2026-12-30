@@ -154,6 +154,10 @@ def glyph(key, col, size=18, dpr=2, slash=False):
         p.setBrush(QtCore.Qt.NoBrush)
         p.drawLine(F(5.5, 8), F(10.5, 8))
         p.drawLine(F(5.5, 11), F(9, 11))
+    elif key == "theme":  # half-filled disc
+        p.drawEllipse(F(8, 8), 5.5, 5.5)
+        p.setBrush(B)
+        p.drawChord(R(2.5, 2.5, 11, 11), 90 * 16, 180 * 16)
     elif key == "settings":
         for y, x in ((4, 10), (8, 5.5), (12, 9)):
             p.drawLine(F(2, y), F(14, y))
