@@ -9,17 +9,18 @@ all from one window. It was built to manage QEMU VMs and the [**macbox**](https:
 
 - **Any QEMU VM works.** A VM needs only a QMP socket. Vitrine can also create VMs itself (Linux, Windows 10/11, BSD and others), find the ones already on your machine, and import them.
 - **macbox's macOS VM is a first-class VM.** It is found automatically, and extra macOS VMs can be added as completely separate macbox installs.
-- **Optional sound patch for macbox VMs.** [`extras/macbox-audio.patch`](extras/macbox-audio.patch) turns on sound in macbox's macOS VMs (see [Sound for macbox VMs](#sound-for-macbox-vms)). It is not part of macbox and macbox does not support it.
+- **Optional sound patch for macbox VMs.** [`vitrine/data/macbox-audio.patch`](vitrine/data/macbox-audio.patch) turns on sound in macbox's macOS VMs (see [Sound for macbox VMs](#sound-for-macbox-vms)). It is not part of macbox and macbox does not support it.
 
 Vitrine is its own project. It is not part of macbox, and it never sends anything to it or to anyone else.
 
 ## Contents
 - [Requirements](#requirements)
-- [Install](#install): [easy setup](#easy-setup-recommended) or [manual](#manual-setup)
+- [Install](#install): [easy setup](#easy-setup-recommended), [manual](#manual-setup) or a [package](#packages)
 - [Run it](#run-it)
 - [First steps](#first-steps)
 - [macbox (macOS VMs)](#macbox-macos-vms)
 - [Sound for macbox VMs](#sound-for-macbox-vms)
+- [Updates](#updates)
 - [What it does](#what-it-does)
 - [Config and files](#config-and-files)
 - [Troubleshooting](#troubleshooting)
@@ -44,7 +45,7 @@ Wayland sessions have not been tested.
 | `pulseaudio-utils` (`pactl`) | muting a VM on the host | optional |
 | `libvirt-clients` (`virsh`) | importing libvirt domains | optional |
 | `libxcb-cursor0` | Qt 6 on X11 | Qt will not start without it on Debian/Ubuntu |
-| `git` | macOS VMs and the sound patch | optional |
+| `git` | downloading and updating Vitrine, macOS VMs, the sound patch | needed to download with `setup.sh` on its own and for self-updates; otherwise optional |
 | macbox | macOS VMs | optional, see below |
 
 Other architectures (`aarch64`, `arm`, `riscv64`) need their own `qemu-system-*` and UEFI firmware. They are generated the same way but are marked experimental.
@@ -56,15 +57,22 @@ a GPU with Mesa's Vulkan driver (Intel, or AMD), 16 GB of RAM or more, about 150
 
 ### Easy setup (recommended)
 
+You do not need to clone anything. Download `setup.sh` by itself and run it; it downloads just the files Vitrine needs (no tests or docs), sets everything up, and can update it later.
+
 ```sh
-git clone <this repository's URL> vitrine
-cd vitrine
-./setup.sh
+curl -fsSLO <raw URL of setup.sh in this repository>      # or: wget <the same URL>
+bash setup.sh --repo <this repository's git URL>
 ```
+
+Read the script before you run it if you like; it is plain shell. It can also be piped in, which asks its questions on your terminal
+(or uses the defaults when there is none): `curl -fsSL <raw URL of setup.sh> | bash -s -- --repo <git URL>`.
+Once the repository's address is written into the `DEFAULT_REPO` line at the top of `setup.sh` (or `VITRINE_REPO` is set), `--repo` is not needed.
+
+Already have a clone? Run `./setup.sh` in it: the same script installs that copy.
 
 The script checks what Vitrine needs, asks a few questions, and then installs with a progress bar. Every question has a default, so pressing Enter through all of them gives a normal install.
 
-1. **Checks this computer:** Python 3.10+ and its `venv` module, Qt's `libxcb-cursor`, QEMU, `qemu-img`, `ssh`, UEFI firmware, `swtpm`, KVM access, and the optional `virsh`, `pactl` and `git`. It also says whether macbox was found.
+1. **Checks this computer:** Python 3.10+ and its `venv` module, Qt's `libxcb-cursor`, QEMU, `qemu-img`, `ssh`, UEFI firmware, `swtpm`, KVM access, `git` (needed to download Vitrine when the script is on its own), and the optional `virsh` and `pactl`. It also says whether macbox was found.
 2. **Asks:**
    - the **install folder** (default `~/apps/vitrine`; the clone itself is used if you pick its own folder);
    - whether to **install missing packages** with `sudo apt` (default yes), and separately the optional ones (default no). On a system without `apt` it lists what to install with your own package manager;
@@ -78,9 +86,10 @@ The script checks what Vitrine needs, asks a few questions, and then installs wi
 | `-v`, `--verbose` | show all output as it happens, instead of the progress bar |
 | `-y`, `--yes` | ask nothing, use the defaults |
 | `-d DIR`, `--dir DIR` | the install folder (skips that question) |
+| `--repo URL` | where to download Vitrine from when the script is on its own (or set `VITRINE_REPO`) |
 | `-h`, `--help` | usage |
 
-The full output of every step is always kept in `~/.cache/vitrine/setup.log`; if a step fails, the script shows its last lines and that path. Running it again updates an existing install in place and keeps its `.venv`.
+The full output of every step is always kept in `~/.cache/vitrine/setup.log`; if a step fails, the script shows its last lines and that path. The install folder is a git checkout, so running `setup.sh` again (or **Help > Check for updates**, see [Updates](#updates)) brings it up to date and keeps its `.venv`.
 It never touches your VMs or your macbox install.
 
 ### Manual setup
@@ -123,6 +132,56 @@ Keywords=vm;qemu;virtual machine;macos;macbox;kvm;
 StartupWMClass=vitrine
 ```
 
+## Packages
+
+Vitrine can be built into a package, so a package manager installs, upgrades and removes it.
+
+**Python wheel** (for `pip` or `pipx`):
+
+```sh
+python3 -m pip install build
+python3 -m build --wheel                          # dist/vitrine-<version>-py3-none-any.whl
+pipx install dist/vitrine-*.whl                   # or: python3 -m pip install dist/vitrine-*.whl
+```
+
+That installs a `vitrine` command and PySide6, and bundles the sound patch. Upgrade with `pipx upgrade`/`pip install -U`, remove with `pipx uninstall vitrine`/`pip uninstall vitrine`. The Qt libraries (`libxcb-cursor0`) and QEMU still come from your distribution.
+
+**Debian package** (Debian, Ubuntu, Linux Mint):
+
+```sh
+packaging/build-deb.sh                            # dist/vitrine_<version>_all.deb
+sudo apt install ./dist/vitrine_*.deb             # apt also installs the dependencies
+sudo apt remove vitrine                           # removes it, including its private PySide6 environment
+```
+
+The package holds Vitrine's own files under `/usr/lib/vitrine`, a `vitrine` command, the menu entry and the icon. Its dependencies are Python 3.10+, `python3-venv` and `libxcb-cursor0`; QEMU, `ovmf`, `swtpm` and `openssh-client` are recommended.
+When the package is configured it downloads PySide6 from PyPI into a private virtual environment (`/usr/lib/vitrine/venv`), the Qt version Vitrine is tested with, so the machine needs network access at that moment;
+if it does not, run `sudo dpkg --configure vitrine` once it does. Set the maintainer line with `VITRINE_MAINTAINER="Name <mail>"` when building, and the version in `vitrine/_version.py`.
+
+A packaged Vitrine does not update itself; use `apt`, `pip` or `pipx`. The self-update below is for installs made with `setup.sh`.
+
+## Updates
+
+Vitrine can update itself from the git remote it was installed from (`setup.sh` installs a git checkout). Everything is under **Settings > Updates**, also reachable through **Help > Check for updates**:
+
+- **Update**: checks and, if something new is there, installs it. **Check for updates** only looks. The page lists the new changes.
+- **Check for updates once a week** (default on): a background check, started when Vitrine opens and then hourly until a week has passed since the last one.
+- **Install updates automatically** (default off): installs what the weekly check finds.
+- **Alert me about updates while a VM is running** (default on): see below.
+
+An update fast-forwards the checkout to the remote's branch. It **never overwrites local work**: if the folder has edits that conflict, or commits of its own, the update is refused and says why. If `requirements.txt` changed, the Python packages are installed again.
+The new version runs the next time you start Vitrine.
+
+**Updating never closes or stops a VM.** Only Vitrine's own files change; running VMs are separate QEMU processes and are not touched. Because a restart of Vitrine is needed to use the update,
+Vitrine **alerts you when an update is found, installed automatically, or started with the Update button while a VM is running**, and says which VMs are running and that they stay up.
+The Update button asks for confirmation in that case. The alert has a "Do not alert me again" check box, and the same switch is in Settings > Updates.
+
+Notes:
+- An update runs whatever the remote holds, so only update from a remote you trust. Nothing is signed or verified beyond git itself.
+- Private remotes need an ssh key or a git credential helper; Vitrine never asks for a password. The URL shown in Settings has any `user:password@` part removed.
+- The only network access is to that git remote, for the check and the update. Nothing about you or your VMs is sent.
+- A copy that is not a git checkout (a package, or a download without `.git`) says so and points to its package manager or to `setup.sh`.
+
 ## Run it
 
 ```sh
@@ -153,7 +212,7 @@ the ssh key file macbox hard-codes. **Build and install macOS** opens a terminal
 
 ## Sound for macbox VMs
 
-macbox's macOS VMs have no sound by default. [`extras/macbox-audio.patch`](extras/macbox-audio.patch) adds it. It is a small patch to macbox's `macbox` script that,
+macbox's macOS VMs have no sound by default. [`vitrine/data/macbox-audio.patch`](vitrine/data/macbox-audio.patch) adds it. It is a small patch to macbox's `macbox` script that,
 when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the container and adds a `virtio-sound` device to the VM. macOS 26 has a built-in driver for it, so nothing is installed in the guest. With the setting off (the default) macbox behaves exactly as before.
 
 **This patch is not part of macbox, and the macbox project does not support it.** Vitrine only offers it. It is never applied unless you ask.
@@ -163,7 +222,7 @@ when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the co
 - **By hand**, in a macbox checkout:
   ```sh
   cd /path/to/macbox
-  git apply /path/to/vitrine/extras/macbox-audio.patch      # git apply -R undoes it
+  git apply /path/to/vitrine/vitrine/data/macbox-audio.patch      # git apply -R undoes it
   echo 'MACBOX_AUDIO=on' >> ~/.config/macbox/macbox.env
   macbox down && macbox up                                   # sound takes effect when the VM restarts
   ```
@@ -204,25 +263,31 @@ when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the co
 - **A VM is green but shows no screen**: `frame_dir` must be a folder QEMU can write to and you can read.
 - **KVM is slow or missing**: check `ls -l /dev/kvm` and that you are in the `kvm` group (log out and in again after adding yourself).
 - **The macOS VM is not listed**: macbox is not set up yet (Help > Set up macbox), or its config is not at `~/.config/macbox/macbox.env`.
+- **"Not a git checkout" under Updates**: this copy came from a package or a download without `.git`. Update packages with their package manager, or install with `setup.sh` to get a copy that updates itself.
+- **An update is refused**: the folder has local edits or commits of its own. Commit or discard them (`git status` in the install folder), then update again.
 - **No sound in a macOS VM**: enable it per VM under Help > Sound for macbox VMs, then restart the VM.
 
 ## Project layout and tests
 
 ```
-setup.sh             the easy setup script
+setup.sh             the setup script (works on its own, or from a clone)
+pyproject.toml       builds the Python wheel
+packaging/           build-deb.sh, the Debian package builder
 bin/vitrine          launcher (uses this checkout's .venv)
 assets/vitrine.svg   icon
 docs/                the screenshot
-extras/              the optional macbox sound patch
 tests/               UI and live tests (each takes a scratch folder)
 vitrine/
   config.py          paths, config file, macbox env files, discover()
   qmp.py  keys.py  frames.py  viewer.py       QMP, key mapping, frame polling, the screen widget
   theme.py  widgets.py  qt.py                 look, shared widget helpers
   quickbar.py  sidebar.py  detail.py  devicestrip.py  vminfo.py   the pieces of the main window
-  workers.py         background threads (states, scan, devices)
+  workers.py         background threads (states, scan, devices, updates)
+  updates.py         no Qt: check for and install updates from the git remote
+  data/              the optional macbox sound patch
+  _version.py        the version, used by the wheel and the Debian package
   dialogs/           New VM, Add VM, Scan, Sound, Setup prompt
-  window/            the main window, one mixin per concern (menus, settings, inventory, lifecycle, guest, devices, macbox, quit)
+  window/            the main window, one mixin per concern (menus, settings, inventory, lifecycle, guest, devices, macbox, quit, updates)
   qemuvm.py  macboxvm.py  scan.py  devices.py   no Qt: creating VMs, macbox installs, scanning, live device changes
 ```
 
@@ -239,5 +304,6 @@ and `lifecycle_live.py` reboots it several times. The others stub macbox.
 | `ui_macbox.py` | extra macOS installs, with a stubbed macbox |
 | `ui_setup.py` | empty list, auto-attach, Add VM, setup prompt, sound offer |
 | `ui_quit.py` | the quit question: keep running, shut down, cancel |
+| `ui_updates.py` | check, Update, weekly check, auto-update and the alert, against a real git remote and a real running QEMU that must stay up |
 | `ui_menus.py`, `ui_dialogs.py` | menus, quick bar, Settings and Monitor, small screens |
 | `generic_vm.py`, `input_xephyr.py`, `lifecycle_live.py` | a plain QEMU VM, real X input, the live macOS VM |
