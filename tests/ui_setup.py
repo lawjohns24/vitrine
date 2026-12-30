@@ -206,45 +206,16 @@ ok(
     launched,
 )
 ok("terminal_argv picks a terminal", (m.terminal_argv("true") or [""])[0] in ("gnome-terminal", "x-terminal-emulator", "xterm"))
-# the optional sound patch (the per-VM behaviour is covered by ui_macbox.py): here the dialog itself, and no macbox at all
+# sound (the per-VM behaviour is covered by ui_macbox.py): here a macOS VM that is not set up yet
 snd = SP + "/snd"
 shutil.rmtree(snd, ignore_errors=True)
 os.makedirs(snd)
-open(snd + "/macbox.env", "w").write(f"MACBOX_HOME={snd}/home\nMACBOX_VM=mac\nMACBOX_AUDIO=off\n")
+open(snd + "/macbox.env", "w").write(f"MACBOX_HOME={snd}/home\nMACBOX_VM=mac\n")
 config.ENV_PATH = snd + "/macbox.env"
-config.HOME = SP + "/nohome"
-macboxvm.HOME = SP + "/nohome"
-os.environ["MACBOX_DIR"] = ""
-_w = shutil.which
-shutil.which = lambda x, *a, **k: None if x == "macbox" else _w(x, *a, **k)
-warned = []
-QtWidgets.QMessageBox.warning = staticmethod(lambda *a, **k: warned.append(a[2]) or 0)
-sp = m.SoundPatchDialog(w)
-Qt = QtCore.Qt
+sp = m.SoundDialog(w)
 ok(
-    "sound dialog: one row per macOS VM, off, with 'no macbox found' when there is none",
-    sp.table.rowCount() == 1 and sp.table.item(0, 1).checkState() == Qt.Unchecked and sp.table.item(0, 2).text() == "no macbox found",
-    [sp.table.item(0, c).text() for c in range(4)],
-)
-txt = " ".join(l.text() for l in sp.findChildren(QtWidgets.QLabel))
-ok(
-    "sound dialog: says it is not part of macbox, not supported, and per VM",
-    "NOT part of the original macbox project" in txt and "does not support it" in txt and "per-VM" in txt,
-    txt[:200],
-)
-sp.table.item(0, 1).setCheckState(Qt.Checked)
-ok(
-    "sound dialog: without a macbox it cannot be turned on, and says so",
-    warned
-    and "cannot be installed" in warned[-1]
-    and sp.table.item(0, 1).checkState() == Qt.Unchecked
-    and "MACBOX_AUDIO=on" not in open(snd + "/macbox.env").read(),
-    warned,
-)
-shutil.which = _w
-ok(
-    "the real ~/macbox checkout was not touched by the test",
-    subprocess.run(["git", "-C", os.path.expanduser("~/macbox"), "diff", "--stat"], capture_output=True, text=True).stdout.count("macbox |") == 1,
+    "sound dialog: cannot be ticked before macOS is set up",
+    sp.table.rowCount() == 1 and not sp.table.item(0, 1).flags() & QtCore.Qt.ItemIsEnabled and sp.table.item(0, 1).text() == "after setup",
 )
 for p in (pid,):
     try:

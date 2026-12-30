@@ -20,7 +20,6 @@ class SettingsMixin:
     ENV_KEYS = [
         ("MACBOX_RESOLUTION", "Resolution (WxH)", []),
         ("MACBOX_REFRESH", "Refresh (Hz)", []),
-        ("MACBOX_AUDIO", "Audio (virtio-sound)", ["on", "off"]),
         ("MACBOX_COHERENT", "Coherent", ["auto", "on", "off"]),
         ("MACBOX_VIDEO", "Hardware video", ["on", "off"]),
         ("MACBOX_GPU_TUNING", "GPU tuning", ["auto", "on", "off"]),
@@ -227,15 +226,6 @@ class SettingsMixin:
         lay.addWidget(self.env_note)
         lay.addWidget(G("Display", *[env_row(k) for k in ("MACBOX_RESOLUTION", "MACBOX_REFRESH", "MACBOX_COHERENT", "MACBOX_VIEW_SWITCH")]))
         lay.addWidget(G("Performance", *[env_row(k) for k in ("MACBOX_GPU_TUNING", "MACBOX_VIDEO", "MACBOX_DISK_CACHE", "MACBOX_CPUSET")]))
-        lay.addWidget(
-            G(
-                "Audio",
-                env_row("MACBOX_AUDIO"),
-                H(
-                    "Sound for this VM only. It needs the optional sound patch, which is not part of macbox: turn it on from Help > Sound for macbox VMs so the patch is installed."
-                ),
-            )
-        )
         lay.addStretch()
         self.env_tab = pg
         add("VM (macbox)", "settings", pg)

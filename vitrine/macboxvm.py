@@ -18,7 +18,6 @@ HOME = os.path.expanduser("~")
 MARK = "# vitrine:"  # a line in a config Vitrine wrote: "# vitrine: macos=tahoe"
 ROOT = os.path.join(HOME, ".local", "share", "vitrine", "macbox")  # one folder per extra macOS VM: repo/ and home/
 DOCKER = "docker"
-AUDIO_PATCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "macbox-audio.patch")  # the optional sound patch, not part of macbox
 # Sound: Vitrine's own lines, added to an install's macbox script after setup. Each goes before the line of the script that starts as given.
 _SOCK = "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pulse/native"
 _ON = f'  [ "${{MACBOX_AUDIO:-off}}" = on ] && [ -S "{_SOCK}" ] && '
@@ -240,21 +239,6 @@ def create_command(inst, macbox_bin):
     if inst["default"] or not inst.get("repo"):
         return create
     return f"cd {shlex.quote(inst['repo'])} && {cfg}{mb} doctor; {cfg}{mb} build && {create}"
-
-
-def sound_state(checkout):
-    """'none' (no checkout) | 'applied' | 'available' | 'incompatible': the optional sound patch against a macbox checkout"""
-    if not checkout:
-        return "none"
-    git = lambda *a: subprocess.run(["git", "-C", checkout, *a], capture_output=True, text=True)
-    if git("apply", "-R", "--check", AUDIO_PATCH).returncode == 0:
-        return "applied"
-    return "available" if git("apply", "--check", AUDIO_PATCH).returncode == 0 else "incompatible"
-
-
-def apply_sound(checkout):
-    r = subprocess.run(["git", "-C", checkout, "apply", AUDIO_PATCH], capture_output=True, text=True)
-    return r.returncode == 0, r.stderr.strip()
 
 
 def _script(repo):

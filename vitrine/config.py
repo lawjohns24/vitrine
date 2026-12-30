@@ -80,6 +80,20 @@ def write_env(updates, path=None):
         fh.write("\n".join(lines) + "\n")
 
 
+def sound_repo(inst):
+    return inst.get("repo") or macboxvm.checkout()
+
+
+def sound_on(inst):
+    return inst["env"].get("MACBOX_AUDIO") == "on" and macboxvm.has_sound(sound_repo(inst))
+
+
+def set_sound(inst, on):
+    """Sound for one macbox VM that is set up: its macbox script gets (or loses) Vitrine's lines, and the setting follows."""
+    macboxvm.set_sound_lines(sound_repo(inst), on)
+    write_env({"MACBOX_AUDIO": "on" if on else "off"}, inst["path"])
+
+
 def discover(cfg):
     """VMs: every macOS VM macbox has (one config file per install, see macboxvm.py), the other VMs in those macbox homes, plus the ones in config.json."""
     mbbin = shutil.which("macbox") or os.path.join(HOME, "macbox", "macbox")

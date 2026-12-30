@@ -336,7 +336,7 @@ ok(
 )
 ok(
     "VM (macbox) settings show mac2's config, not the first one's",
-    w.env_widgets["MACBOX_RESOLUTION"].text() == "1600x900" and w.env_widgets["MACBOX_AUDIO"].currentText() == "off",
+    w.env_widgets["MACBOX_RESOLUTION"].text() == "1600x900" and "MACBOX_AUDIO" not in w.env_widgets,
     w.env_widgets["MACBOX_RESOLUTION"].text(),
 )
 w.env_widgets["MACBOX_REFRESH"].setText("75")
@@ -360,51 +360,27 @@ ok(
     t is not None and any(l.startswith("mac2|") and l.split("|")[3] == "down" for l in open(LOG).read().splitlines()),
     w.state,
 )
-# three more VMs, then sound is switched on for two of them once they exist
-subprocess.run(["git", "clone", "-q", os.path.expanduser("~/macbox"), R + "/realsrc"], check=True)  # pristine, as the source
-os.environ["MACBOX_DIR"] = R + "/realsrc"
-for n in ("mac4", "mac5", "mac6"):
-    fake_dialog(n, "tahoe", 4, 8, 64, "1920x1080", False)
-    w.new_vm()
-    pump(0.3)
-rp = lambda n: open(R + f"/inst/{n}/repo/macbox").read()
+# sound: switched on per VM once macOS is set up, in that VM's own copy of macbox (a clone of the real one)
+subprocess.run(["git", "clone", "-q", os.path.expanduser("~/macbox"), R + "/realsrc"], check=True)
+rp = R + "/inst/mac2/repo"
+shutil.rmtree(rp)
+subprocess.run(["git", "clone", "-q", R + "/realsrc", rp], check=True)
 au = lambda n: macboxvm.parse(R + f"/conf/{n}.env").get("MACBOX_AUDIO")
-ok("a new VM has no patch and its sound is off", all("virtio-sound" not in rp(n) and au(n) == "off" for n in ("mac4", "mac5", "mac6")))
-sd = m.SoundPatchDialog(w)
-QtWidgets.QMessageBox.question = staticmethod(lambda *a, **k: QtWidgets.QMessageBox.Yes)
-for n in ("mac5", "mac6"):
-    r = next(r for r in range(sd.table.rowCount()) if sd.table.item(r, 0).text().split()[0] == n)
-    sd.table.item(r, 1).setCheckState(QtCore.Qt.Checked)
-# the Sound dialog works on one VM at a time
-sd = m.SoundPatchDialog(w)
+sd = m.SoundDialog(w)
 Qt = QtCore.Qt
-names = {sd.table.item(r, 0).text().split()[0]: r for r in range(sd.table.rowCount())}
+rows = lambda: {sd.table.item(r, 0).text().split()[0]: sd.table.item(r, 1) for r in range(sd.table.rowCount())}
+ok("the Sound dialog lists every macOS VM", {"mac", "mac2", "mac3"} <= set(rows()), list(rows()))
+rows()["mac2"].setCheckState(Qt.Checked)
 ok(
-    "the Sound dialog lists every macOS VM with its own macbox copy and patch state",
-    {"mac", "mac2", "mac4", "mac5", "mac6"} <= set(names)
-    and sd.table.item(names["mac5"], 2).text() == "installed"
-    and sd.table.item(names["mac4"], 2).text() == "not installed"
-    and sd.table.item(names["mac4"], 3).text() == R + "/inst/mac4/repo",
-    [sd.table.item(r, 2).text() for r in range(sd.table.rowCount())],
+    "turning sound on for mac2 changes mac2 only, and the script still parses",
+    macboxvm.has_sound(rp)
+    and au("mac2") == "on"
+    and au("mac3") != "on"
+    and sha(DEF) == def_hash
+    and subprocess.run(["bash", "-n", rp + "/macbox"]).returncode == 0,
 )
-QtWidgets.QMessageBox.question = staticmethod(lambda *a, **k: QtWidgets.QMessageBox.Yes)
-sd.table.item(names["mac4"], 1).setCheckState(Qt.Checked)
-ok(
-    "turning sound on for mac4 patches mac4's copy only",
-    "virtio-sound" in rp("mac4") and au("mac4") == "on" and "virtio-sound" not in open(R + "/inst/mac2/repo/macbox").read() and au("mac2") == "off",
-)
-names = {sd.table.item(r, 0).text().split()[0]: r for r in range(sd.table.rowCount())}
-sd.table.item(names["mac4"], 1).setCheckState(Qt.Unchecked)
-names = {sd.table.item(r, 0).text().split()[0]: r for r in range(sd.table.rowCount())}
-ok(
-    "turning it off leaves the patch, and Remove is then offered for that VM",
-    au("mac4") == "off" and "virtio-sound" in rp("mac4") and (sd.table.selectRow(names["mac4"]), sd.remove_b.isEnabled())[1],
-)
-sd.remove_b.click()
-ok(
-    "Remove takes the patch out of that VM's copy only",
-    "virtio-sound" not in rp("mac4") and "virtio-sound" in rp("mac5") and src_status(R + "/inst/mac4/repo") == "",
-)
+rows()["mac2"].setCheckState(Qt.Unchecked)
+ok("turning it off puts the script back as it was", au("mac2") == "off" and src_status(rp) == "")
 os.environ["MACBOX_DIR"] = SRC
 # restart: every install is found again
 w.deselect()
@@ -413,7 +389,7 @@ w2.show()
 pump(1.2)
 ok(
     "a new window lists all the macOS VMs",
-    {"mac", "mac2", "mac3", "mac4", "mac5", "mac6"} <= set(w2.vms) and all(w2.vms[n]["macbox"] for n in ("mac", "mac2", "mac3")),
+    {"mac", "mac2", "mac3"} <= set(w2.vms) and all(w2.vms[n]["macbox"] for n in ("mac", "mac2", "mac3")),
     sorted(w2.vms),
 )
 w2.close()

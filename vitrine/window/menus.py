@@ -3,7 +3,7 @@
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import config
-from ..dialogs import SoundPatchDialog
+from ..dialogs import SoundDialog
 from ..keys import combo_events, COMBOS
 from ..qt import Q
 from ..quickbar import AREA_KEYS, QuickBar
@@ -184,7 +184,7 @@ class MenusMixin:
         m.addSeparator()
         m.addAction("Set up macbox (the full project)...", self.setup_macbox)
         m.addAction("macbox on GitHub", self.open_github)
-        m.addAction("Sound for macbox VMs (optional, unsupported)...", lambda: SoundPatchDialog(self).exec())
+        m.addAction("Sound for macbox VMs (optional, unsupported)...", lambda: SoundDialog(self).exec())
         m.addAction("QEMU QMP documentation", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl(config.QMP_DOCS)))
         m.addSeparator()
         self.act_update = m.addAction("Check for updates...", self.open_updates)
