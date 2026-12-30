@@ -1,65 +1,186 @@
 # Vitrine
 
-A native desktop app to **install, run, view and control QEMU virtual machines**. No browser, no video encoding: frames come from QMP `screendump`,
-input goes through QMP `input-send-event`, everything else is standard QMP/HMP. Run `bin/vitrine` (PySide6, venv in `.venv`; or `python -m vitrine`), or pick **Vitrine** in the Office menu. Double-clicking a VM in the list starts it if it is off, then opens it.
+![Vitrine showing a running Linux VM: the VM list on the left, the guest screen with its quick action bar, and the disk, CD, USB and network icons in the status bar](docs/screenshot.png)
 
-It works with **any QEMU**: macbox's macOS VM is listed by itself when it exists, and any other VM needs only a QMP socket.
+Vitrine is a native desktop app for **managing QEMU virtual machines**: install an OS, start and stop VMs, watch their screens and type into them,
+all from one window. It was built to manage QEMU VMs and the [**macbox**](https://github.com/0xdaniell/macbox) project's macOS VM
+**without a web browser as the front end**. macbox serves the Mac's screen to a browser tab; Vitrine talks to QEMU directly instead
+(frames from QMP `screendump`, input through QMP `input-send-event`), so there is no browser, no web stream and no video encoding in between.
+
+- **Any QEMU VM works.** A VM needs only a QMP socket. Vitrine can also create VMs itself (Linux, Windows 10/11, BSD and others), find the ones already on your machine, and import them.
+- **macbox's macOS VM is a first-class VM.** It is found automatically, and extra macOS VMs can be added as completely separate macbox installs.
+- **Optional sound patch for macbox VMs.** [`extras/macbox-audio.patch`](extras/macbox-audio.patch) turns on sound in macbox's macOS VMs (see [Sound for macbox VMs](#sound-for-macbox-vms)). It is not part of macbox and macbox does not support it.
+
+Vitrine is its own project. It is not part of macbox, and it never sends anything to it or to anyone else.
+
+## Contents
+- [Requirements](#requirements)
+- [Install](#install)
+- [Run it](#run-it)
+- [First steps](#first-steps)
+- [macbox (macOS VMs)](#macbox-macos-vms)
+- [Sound for macbox VMs](#sound-for-macbox-vms)
+- [What it does](#what-it-does)
+- [Config and files](#config-and-files)
+- [Troubleshooting](#troubleshooting)
+- [Project layout and tests](#project-layout-and-tests)
+
+## Requirements
+
+Developed and tested on **Linux Mint 22 (Ubuntu 24.04 base), X11, Python 3.12, QEMU 8.2, PySide6 6.12**. Other Linux distributions should work with the same tools under different package names.
+Wayland sessions have not been tested.
+
+| What | Needed for | Notes |
+|---|---|---|
+| Linux, x86-64 | everything | |
+| Python 3.10 or newer, with `venv` | the app | tested on 3.12 |
+| PySide6 (Qt 6) | the app | installed into the project's virtual environment by `requirements.txt` |
+| `qemu-system-x86` | creating and starting x86 VMs | not needed if you only attach to VMs that something else runs |
+| `qemu-utils` (`qemu-img`) | creating disks | |
+| KVM (`/dev/kvm`, your user in the `kvm` group) | fast VMs | without it QEMU emulates (slow); Vitrine falls back to that |
+| `ovmf` | UEFI VMs (Windows 11, modern Linux) | |
+| `swtpm` | a TPM (Windows 11) | |
+| `openssh-client` | stop, clipboard and file transfer for VMs that have an ssh host | |
+| `pulseaudio-utils` (`pactl`) | muting a VM on the host | optional |
+| `libvirt-clients` (`virsh`) | importing libvirt domains | optional |
+| `libxcb-cursor0` | Qt 6 on X11 | Qt will not start without it on Debian/Ubuntu |
+| `git` | macOS VMs and the sound patch | optional |
+| macbox | macOS VMs | optional, see below |
+
+Other architectures (`aarch64`, `arm`, `riscv64`) need their own `qemu-system-*` and UEFI firmware. They are generated the same way but are marked experimental.
+
+**macOS VMs additionally need everything [macbox requires](https://github.com/0xdaniell/macbox#what-you-need):** at the time of writing, an x86-64 CPU with KVM and AVX2,
+a GPU with Mesa's Vulkan driver (Intel, or AMD), 16 GB of RAM or more, about 150 GB free on an SSD, and Docker or Podman. Check macbox's own page for the current list; Vitrine does not change it.
+
+## Install
+
+Debian, Ubuntu and Linux Mint:
+
+```sh
+sudo apt install python3 python3-venv libxcb-cursor0 \
+                 qemu-system-x86 qemu-utils ovmf swtpm openssh-client \
+                 pulseaudio-utils libvirt-clients git
+sudo usermod -aG kvm "$USER"       # then log out and in again, for KVM
+```
+
+Then get Vitrine and give it its own virtual environment:
+
+```sh
+git clone <this repository's URL> vitrine
+cd vitrine
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Nothing is installed system-wide by Vitrine. If a tool it needs is missing, the dialog that needs it names the package and the `apt` command.
+
+### Add it to the application menu (optional)
+
+Create `~/.local/share/applications/vitrine.desktop`, with the path changed to where you cloned it:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Vitrine
+Comment=Install, view and control QEMU virtual machines
+Exec=/path/to/vitrine/bin/vitrine
+Path=/path/to/vitrine
+Icon=/path/to/vitrine/assets/vitrine.svg
+Terminal=false
+Categories=Office;
+Keywords=vm;qemu;virtual machine;macos;macbox;kvm;
+StartupWMClass=vitrine
+```
+
+## Run it
+
+```sh
+bin/vitrine                # uses this checkout's .venv
+.venv/bin/python -m vitrine   # the same thing
+```
+
+Double-clicking a VM in the list starts it if it is off, then opens its screen.
+
+## First steps
+
+1. **New VM** (sidebar): pick the OS type, the architecture, an installer ISO and the hardware. Vitrine makes the disk, the UEFI firmware and the TPM when the OS needs them, and a `run.sh`. Install from the ISO, then **VM > Installer ISO > Detach**.
+2. **Already have QEMU VMs?** **Scan for VMs** finds running QEMU processes with a QMP socket, run scripts, disk images and libvirt domains, and imports what you tick. **Add existing** is for one VM you start yourself: start QEMU with
+   `-qmp unix:/run/user/1000/myvm.qmp,server=on,wait=off`, and the dialog tests the connection (including a screen capture).
+3. **A macOS VM?** See the next section.
+
+## macbox (macOS VMs)
+
+[macbox](https://github.com/0xdaniell/macbox) gives a Linux machine a full macOS VM, with a GPU-accelerated Mac desktop, Xcode and the iOS Simulator, in Docker. It is a separate project by someone else.
+Set it up first by following its own page, or use **Help > Set up macbox** in Vitrine, which opens its GitHub page and offers a prompt to give an AI agent to do the install from macbox's own documentation.
+
+Once macbox is installed, its VM appears in Vitrine's list by itself and starts, stops and opens like any other.
+
+**More macOS VMs.** In **New VM**, pick **macOS (macbox)**. Every extra macOS VM is a completely separate macbox install: its own copy of macbox (a git clone of your checkout),
+its own MACBOX_HOME (tools, macOS installer, VM disk), Docker image, container, ssh alias, ports and config (`~/.config/macbox/<name>.env`). The only things shared with your other macOS VMs are the host itself (GPU, Docker) and
+the ssh key file macbox hard-codes. **Build and install macOS** opens a terminal that runs that copy's `macbox doctor`, `macbox build` (20 to 60 minutes) and `macbox create` (macOS downloads from Apple, about 19 GB; the licence screens are yours to accept).
+**Add, install later** only prepares the folders and config; the VM shows as *Setup pending* until `macbox create` has run. Removing an extra macOS VM deletes its config and ssh alias, and its folder and image if you choose. Your first install cannot be removed from Vitrine.
+
+## Sound for macbox VMs
+
+macbox's macOS VMs have no sound by default. [`extras/macbox-audio.patch`](extras/macbox-audio.patch) adds it. It is a small patch to macbox's `macbox` script that,
+when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the container and adds a `virtio-sound` device to the VM. macOS 26 has a built-in driver for it, so nothing is installed in the guest. With the setting off (the default) macbox behaves exactly as before.
+
+**This patch is not part of macbox, and the macbox project does not support it.** Vitrine only offers it. It is never applied unless you ask.
+
+- **In Vitrine:** tick the sound check box in **New VM** (macOS), or use **Help > Sound for macbox VMs**. That lists every macOS VM with its patch state and sound switch, and installs or removes the patch **per VM**, in that VM's own copy of macbox. Other VMs and your own checkout are not touched.
+  If macbox has changed so much that the patch no longer applies, the dialog says *incompatible* and changes nothing.
+- **By hand**, in a macbox checkout:
+  ```sh
+  cd /path/to/macbox
+  git apply /path/to/vitrine/extras/macbox-audio.patch      # git apply -R undoes it
+  echo 'MACBOX_AUDIO=on' >> ~/.config/macbox/macbox.env
+  macbox down && macbox up                                   # sound takes effect when the VM restarts
+  ```
+- Needs a PulseAudio or PipeWire session on the host, with its socket at `$XDG_RUNTIME_DIR/pulse/native`. If it is missing, macbox warns and starts without sound.
 
 ## What it does
-- **A sidebar of all your VMs**, collapsible to a rail of just the lights or hidden (View menu): a light to the left of each VM, **grey** off, **red** suspended, **green** running,
-  an open ring while a macOS VM is still waiting for its install. Search, right-click for Remove and more, and buttons for **New VM**, **Add existing** and **Scan**.
-  The main view shows one of three things: the selected VM's **setup and notes** (click a VM; notes are saved per VM), its **screen** (double-click it, or Open screen; an off VM is started first),
-  or a message to select or create a VM. Switching between VMs and views never stops a running VM: only what is shown changes, and closing the window leaves every VM running.
-- **Quitting asks about running VMs** (nothing is asked when none is running): **Yes, keep running** (Vitrine closes, they carry on in the background), **Shut down** (each VM is asked to shut down the way its own tooling does it:
-  macbox down for macOS VMs, ssh shutdown, or the power button; a suspended VM is resumed first; after a minute you can force-stop what did not stop or leave it running), or **Cancel**.
-- **Device icons in the status bar** (disk, CD/DVD, USB, network) for the selected VM, with quick changes through QMP: insert or eject an ISO, attach a disk image as a USB drive and detach it again,
-  attach a USB device from this computer, connect or disconnect the network. Dim = none, light = present, green = in use, a red slash = disconnected. Only what was attached from here can be detached;
-  the VM's own disks are never touched. Disconnecting the network is tracked by Vitrine (QEMU does not report link state), so it resets when the VM restarts.
-- **Scan for installed VMs** finds, in a background thread, what is already on this machine and not in the list: running QEMU processes with a QMP socket,
-  run scripts that start QEMU with `-qmp`, VMs Vitrine made, disk images (qcow2, vmdk, vdi, vhdx, vhd) in the usual folders, and libvirt domains when `virsh` is installed
-  (memory, CPUs, firmware and disk are read from the domain). Tick what to import. Running VMs, scripts and Vitrine folders are added as they are; a disk or a libvirt
-  domain's disk opens New VM filled in, so Vitrine writes its own run.sh and leaves the original alone.
-- **macOS (macbox) is a type in New VM, and every macOS VM is a completely separate macbox install.** An extra macOS VM gets its own copy of macbox (a git clone of your
-  macbox checkout, in `~/.local/share/vitrine/macbox/<name>/repo`), its own MACBOX_HOME (`.../<name>/home`: its own build of the tools, macOS installer and VM disk), its own Docker image
-  (`macbox-<name>:run`), container (`macbox-<name>`), ssh alias, ports and config (`~/.config/macbox/<name>.env`). Nothing is shared with your other macOS VMs except the host (GPU, Docker) and the ssh key
-  file macbox hard-codes (`~/.ssh/macbox_ed25519`). "Build and install macOS" opens a terminal that runs that copy's `macbox doctor`, `macbox build` (20 to 60 minutes) and `macbox create`
-  (macOS downloads from Apple, about 19 GB; the licence screens are yours); "Add, install later" only prepares the folders and config, and the VM shows as *Setup pending* until `macbox create` has run
-  (double-click it). Each macOS VM has its own Start/Stop/settings (Settings > VM (macbox) edits that VM's config) and **VM > macbox: next step** runs `macbox next` for it. Removing an extra macOS VM
-  deletes its config and ssh alias and, if you choose, its whole folder and image; your first install cannot be removed from here. It needs macbox set up already (Help > Set up macbox).
-- **Sound is per VM** and is an optional patch that is not part of macbox and not supported by it. In New VM it is its own check box and the patch goes into that VM's own copy of macbox only;
-  Help > Sound for macbox VMs lists every macOS VM with its patch state and sound switch, installs it per VM on request, and removes it per VM. Other VMs and your own checkout are not touched.
-- **New VM: install an OS.** Pick the OS type (Linux, Windows 11, Windows 10, BSD/other), the architecture, an installer ISO and the hardware.
-  Vitrine makes the disk (qcow2, or use an existing image), UEFI firmware and a TPM when the OS needs them, and a `run.sh`; it lists the VM and shows it.
-  Install from the ISO, then **VM > Installer ISO > Detach**. x86_64 and i386 are complete and tested here (KVM when available, otherwise emulated);
-  aarch64, arm and riscv64 are generated the same way, marked experimental, and need their UEFI firmware installed. Nothing is installed on your host for you:
-  missing pieces (qemu-system-*, ovmf, swtpm) are named with the apt command.
-- **Add an existing QEMU VM**: a dialog shows the `-qmp` flag QEMU needs and tests the connection, including a screen capture.
-- **View and control**: scaling, absolute mouse, all keys (including Super/Alt+Tab with Capture keys), clipboard and files over ssh when the VM has an ssh host,
-  start / pause / restart / stop (graceful) / force stop, Monitor (HMP or raw QMP), per-VM hooks and custom actions.
-- **Menus and a quick actions bar.** The bar is icon-only (hover for the name) and floats over the VM screen, so it never resizes it. Drag its handle to any edge or along one,
-  or use View > Quick actions bar. **Pinned** keeps it open; **unpinned** folds it into a small handle that opens while the pointer is on it. Hide removes it (View brings it back).
-  Settings and Monitor are separate windows.
-- **Optional extras for macbox** (Help menu): a prompt that has an AI agent set macbox up from its own documentation, a link to its GitHub page, and **Sound for macbox VMs** (see above).
 
-Vitrine is its own project. It is not part of macbox and never sends anything to it.
+- **A sidebar of all your VMs**, collapsible to a rail or hidden, with a light beside each: **grey** off, **red** suspended, **green** running, an open ring while a macOS VM is waiting for its install. Search, right-click for more.
+  The main view shows one of three things: the selected VM's **setup and notes**, its **screen**, or a message to select or create a VM. Switching between VMs and views never stops a running VM.
+- **Quitting asks about running VMs:** *Yes, keep running* (they carry on in the background), *Shut down* (each VM is stopped the way its own tooling does it, then you can force-stop what did not stop), or *Cancel*.
+- **Device icons** (disk, CD/DVD, USB, network) for the selected VM, with quick changes through QMP: insert or eject an ISO, mount an image as a new CD or USB drive, attach a USB device from this computer, connect or disconnect the network.
+  Only what was attached from Vitrine can be detached; the VM's own disks are never touched.
+- **View and control:** scaling, absolute mouse, all keys (including Super and Alt+Tab with Capture keys), clipboard and file transfer over ssh, start / pause / restart / stop / force stop, a Monitor window (HMP or raw QMP), per-VM hooks and custom actions.
+- **Quick actions bar:** icon-only, floats over the VM screen so it never resizes it. Drag its handle to any edge; pin it open or let it fold into a handle. Settings and Monitor are separate windows.
+- **Sound control for macbox VMs**, and host-side mute (`pactl`) when the VM is playing.
 
-## VMs and config
-`~/.config/vitrine/config.json` (written by the dialogs; hand edits are kept):
+## Config and files
+
+`~/.config/vitrine/config.json` is written by the dialogs; hand edits are kept. The file is private to you (mode 0600).
+
 ```json
 {"vms": {"dev": {"qmp": "/run/user/1000/dev.qmp", "frame_dir": "/run/user/1000", "start": "my-vm-script",
-                 "ssh": "devhost", "stop_all": "...", "shutdown": "sudo -n shutdown -h now", "guest_dir": "Downloads",
+                 "ssh": "devhost", "shutdown": "sudo -n shutdown -h now", "guest_dir": "Downloads",
                  "hooks": {"before_start": "...", "on_running": "...", "on_paused": "...", "on_stopped": "...", "on_reset": "..."},
                  "actions": [{"name": "Status", "kind": "hmp", "payload": "info status"}]}}}
 ```
-`frame_dir` must be writable by the QEMU process and readable by you. Hooks run with `sh -c`; env VM_NAME VM_EVENT VM_STATE VM_QMP. Action kinds: qmp, hmp, shell, keys.
-VMs created by Vitrine live in `~/VMs/<name>/` (disk.qcow2, run.sh, OVMF_VARS.fd, installer.iso link, qmp.sock) and run without Vitrine too: `sh ~/VMs/<name>/run.sh`.
-Each request opens its own short QMP connection, because QEMU serves one QMP client at a time.
-Start/stop commands run detached, one at a time (flock), logged to `~/.cache/vitrine/<vm>.log`.
 
-## Layout
+- `frame_dir` must be writable by the QEMU process and readable by you. Hooks run with `sh -c` with `VM_NAME`, `VM_EVENT`, `VM_STATE` and `VM_QMP` set. Action kinds: `qmp`, `hmp`, `shell`, `keys`.
+- VMs that Vitrine creates live in `~/VMs/<name>/` (`disk.qcow2`, `run.sh`, `OVMF_VARS.fd`, `qmp.sock`) and also run without Vitrine: `sh ~/VMs/<name>/run.sh`.
+- Extra macOS VMs live in `~/.local/share/vitrine/macbox/<name>/`, with their config in `~/.config/macbox/<name>.env`.
+- Start and stop commands run detached, one at a time, and are logged to `~/.cache/vitrine/<vm>.log` (Monitor window).
+- Each request opens its own short QMP connection, because QEMU serves one QMP client at a time.
+
+## Troubleshooting
+
+- **"Could not load the Qt platform plugin xcb"**: install `libxcb-cursor0`.
+- **A VM stays grey**: nothing is listening on its QMP socket. Start the VM, or check the `qmp` path in its settings.
+- **A VM is green but shows no screen**: `frame_dir` must be a folder QEMU can write to and you can read.
+- **KVM is slow or missing**: check `ls -l /dev/kvm` and that you are in the `kvm` group (log out and in again after adding yourself).
+- **The macOS VM is not listed**: macbox is not set up yet (Help > Set up macbox), or its config is not at `~/.config/macbox/macbox.env`.
+- **No sound in a macOS VM**: enable it per VM under Help > Sound for macbox VMs, then restart the VM.
+
+## Project layout and tests
+
 ```
 bin/vitrine          launcher (uses this checkout's .venv)
 assets/vitrine.svg   icon
+docs/                the screenshot
 extras/              the optional macbox sound patch
 tests/               UI and live tests (each takes a scratch folder)
 vitrine/
@@ -73,7 +194,18 @@ vitrine/
   qemuvm.py  macboxvm.py  scan.py  devices.py   no Qt: creating VMs, macbox installs, scanning, live device changes
 ```
 
-## Tests (tests/, each takes a scratch dir)
-`ui_quit.py` (the quit question: keep running, shut down, cancel, with real QEMU), `ui_sidebar.py` (sidebar, lights, setup and notes, message, nothing stops when switching), `ui_devices.py` (the device icons and their quick changes, real QEMU), `ui_dialogs.py` (small screens), `ui_macbox.py` (extra macOS installs, with a stubbed macbox and real QEMU), `ui_library.py` (sidebar search, double-click start, remove, scan and import with real QEMU), `ui_menus.py` (menus, quick bar, Settings/Monitor windows), `ui_setup.py` (empty list, auto-attach, Add VM, setup prompt, sound offer on a temporary macbox clone),
-`ui_newvm.py` (real QEMU+KVM: create, boot an ISO, detach/attach, UEFI+TPM, existing disk, i386), `generic_vm.py`, `input_xephyr.py` (real X input in a nested Xephyr),
-`lifecycle_live.py` (reboots the live macbox VM several times).
+Tests run offscreen against real QEMU where they can: `.venv/bin/python tests/<name>.py <scratch folder>`.
+They need KVM and QEMU (`ui_newvm.py` also needs `xorriso`, `input_xephyr.py` needs `Xephyr`). `ui_menus.py`, `generic_vm.py` and `lifecycle_live.py` use a running macbox VM,
+and `lifecycle_live.py` reboots it several times. The others stub macbox.
+
+| Test | Covers |
+|---|---|
+| `ui_sidebar.py` | sidebar, lights, setup and notes, the empty message, switching never stops a VM |
+| `ui_library.py` | search, double-click start, remove, scan and import |
+| `ui_devices.py` | device icons and their quick changes |
+| `ui_newvm.py` | create, boot an ISO, detach, UEFI+TPM, existing disk, i386 |
+| `ui_macbox.py` | extra macOS installs, with a stubbed macbox |
+| `ui_setup.py` | empty list, auto-attach, Add VM, setup prompt, sound offer |
+| `ui_quit.py` | the quit question: keep running, shut down, cancel |
+| `ui_menus.py`, `ui_dialogs.py` | menus, quick bar, Settings and Monitor, small screens |
+| `generic_vm.py`, `input_xephyr.py`, `lifecycle_live.py` | a plain QEMU VM, real X input, the live macOS VM |
