@@ -186,6 +186,7 @@ class MenusMixin:
         m.addAction("Sound for macbox VMs (optional, unsupported)...", lambda: SoundPatchDialog(self).exec())
         m.addAction("QEMU QMP documentation", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl(config.QMP_DOCS)))
         m.addSeparator()
+        self.act_update = m.addAction("Check for updates...", self.open_updates)
         m.addAction("Edit config.json (VMs, hooks, actions)...", self.edit_config)
         m.addAction("Open the Vitrine source folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(config.REPO_DIR)))
         m.addAction("Reload the VM list", self.reload_vms)

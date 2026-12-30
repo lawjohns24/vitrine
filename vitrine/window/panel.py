@@ -17,9 +17,10 @@ from .macbox_ui import MacboxMixin
 from .menus import MenusMixin
 from .quit import QuitMixin
 from .settings import SettingsMixin
+from .updates import UpdatesMixin
 
 
-class Panel(MenusMixin, SettingsMixin, InventoryMixin, DevicesMixin, MacboxMixin, GuestMixin, LifecycleMixin, QuitMixin, QtWidgets.QMainWindow):
+class Panel(MenusMixin, SettingsMixin, InventoryMixin, DevicesMixin, MacboxMixin, GuestMixin, LifecycleMixin, QuitMixin, UpdatesMixin, QtWidgets.QMainWindow):
     """The main window: a sidebar of VMs, and a main area that shows a VM's setup, its screen, or a message."""
 
     def __init__(self):
@@ -70,6 +71,8 @@ class Panel(MenusMixin, SettingsMixin, InventoryMixin, DevicesMixin, MacboxMixin
         QtCore.QTimer(self, interval=3000, timeout=self.poll_states).start()
         QtCore.QTimer(self, interval=4000, timeout=self.refresh_devices).start()
         QtCore.QTimer(self, interval=5000, timeout=self._attach_tick).start()  # a VM that appears (macbox finished setting up) is attached by itself
+        QtCore.QTimer(self, interval=3600000, timeout=self.update_tick).start()
+        QtCore.QTimer.singleShot(10000, self.update_tick)  # a check that came due while Vitrine was closed
         self.thread.start()
         self.resize(1360, 800)
 

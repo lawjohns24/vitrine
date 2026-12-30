@@ -239,6 +239,11 @@ class SettingsMixin:
         add("VM (macbox)", "settings", pg)
         foot[self.pages["VM (macbox)"]] = [res, None, save, restart]
 
+        # Updates
+        pg, buttons = self._build_updates()
+        add("Updates", "restart", pg)
+        foot[self.pages["Updates"]] = buttons
+
         footer = QtWidgets.QStackedWidget()  # the page's own buttons (Save...) stay in view while the page scrolls
         for i in range(self.stack.count()):
             fw = QtWidgets.QWidget()

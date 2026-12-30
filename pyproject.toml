@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vitrine"
+dynamic = ["version"]
+description = "Install, view and control QEMU virtual machines"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PySide6-Essentials"]
+classifiers = [
+    "Environment :: X11 Applications :: Qt",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Emulators",
+]
+
+[project.gui-scripts]
+vitrine = "vitrine.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "vitrine._version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["vitrine*"]
+
+[tool.setuptools.package-data]
+vitrine = ["data/*"]

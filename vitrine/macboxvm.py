@@ -19,7 +19,7 @@ MARK = "# vitrine:"  # a line in a config Vitrine wrote: "# vitrine: macos=tahoe
 ROOT = os.path.join(HOME, ".local", "share", "vitrine", "macbox")  # one folder per extra macOS VM: repo/ and home/
 DOCKER = "docker"
 AUDIO_PATCH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "extras", "macbox-audio.patch"
+    os.path.dirname(os.path.abspath(__file__)), "data", "macbox-audio.patch"
 )  # the optional sound patch, not part of macbox
 COPY_KEYS = [
     "MACBOX_GUEST_USER",

@@ -1,10 +1,11 @@
-"""Background threads: VM states, the scan for installed VMs, and a VM's devices."""
+"""Background threads: VM states, the scan for installed VMs, a VM's devices, and the update check."""
 
 import os
+import subprocess
 
 from PySide6 import QtCore
 
-from . import devices, scan
+from . import devices, scan, updates
 from .qmp import Offline, Qmp
 
 
@@ -61,3 +62,19 @@ class DeviceWorker(QtCore.QThread):
         except (Offline, OSError, ValueError, KeyError):
             info = {"ok": False, "disks": [], "cds": [], "usb": [], "nics": []}
         self.done.emit(self.name, info)
+
+
+class UpdateWorker(QtCore.QThread):
+    """Checks for a Vitrine update, or installs the one that was found, off the GUI thread."""
+
+    done = QtCore.Signal(dict)
+
+    def __init__(self, mode, info=None):
+        super().__init__()
+        self.mode, self.info = mode, info
+
+    def run(self):
+        try:
+            self.done.emit(updates.check() if self.mode == "check" else updates.apply(self.info))
+        except (OSError, subprocess.SubprocessError) as e:
+            self.done.emit({"state": "error", "ok": False, "text": str(e)})
