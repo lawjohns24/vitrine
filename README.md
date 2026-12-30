@@ -15,7 +15,7 @@ Vitrine is its own project. It is not part of macbox, and it never sends anythin
 
 ## Contents
 - [Requirements](#requirements)
-- [Install](#install)
+- [Install](#install): [easy setup](#easy-setup-recommended) or [manual](#manual-setup)
 - [Run it](#run-it)
 - [First steps](#first-steps)
 - [macbox (macOS VMs)](#macbox-macos-vms)
@@ -54,6 +54,37 @@ a GPU with Mesa's Vulkan driver (Intel, or AMD), 16 GB of RAM or more, about 150
 
 ## Install
 
+### Easy setup (recommended)
+
+```sh
+git clone <this repository's URL> vitrine
+cd vitrine
+./setup.sh
+```
+
+The script checks what Vitrine needs, asks a few questions, and then installs with a progress bar. Every question has a default, so pressing Enter through all of them gives a normal install.
+
+1. **Checks this computer:** Python 3.10+ and its `venv` module, Qt's `libxcb-cursor`, QEMU, `qemu-img`, `ssh`, UEFI firmware, `swtpm`, KVM access, and the optional `virsh`, `pactl` and `git`. It also says whether macbox was found.
+2. **Asks:**
+   - the **install folder** (default `~/apps/vitrine`; the clone itself is used if you pick its own folder);
+   - whether to **install missing packages** with `sudo apt` (default yes), and separately the optional ones (default no). On a system without `apt` it lists what to install with your own package manager;
+   - whether to **add you to the `kvm` group**, if KVM is there but you cannot use it (default yes; log out and in afterwards);
+   - whether to add Vitrine to the **application menu** (Office) (default yes);
+   - whether to put a **`vitrine` command** in `~/.local/bin` (default yes).
+3. **Installs** with a progress bar showing the percentage and the current step. Nothing is changed before you confirm, and `sudo` is only used for the packages and the group.
+
+| Option | |
+|---|---|
+| `-v`, `--verbose` | show all output as it happens, instead of the progress bar |
+| `-y`, `--yes` | ask nothing, use the defaults |
+| `-d DIR`, `--dir DIR` | the install folder (skips that question) |
+| `-h`, `--help` | usage |
+
+The full output of every step is always kept in `~/.cache/vitrine/setup.log`; if a step fails, the script shows its last lines and that path. Running it again updates an existing install in place and keeps its `.venv`.
+It never touches your VMs or your macbox install.
+
+### Manual setup
+
 Debian, Ubuntu and Linux Mint:
 
 ```sh
@@ -74,7 +105,7 @@ python3 -m venv .venv
 
 Nothing is installed system-wide by Vitrine. If a tool it needs is missing, the dialog that needs it names the package and the `apt` command.
 
-### Add it to the application menu (optional)
+#### Add it to the application menu (optional)
 
 Create `~/.local/share/applications/vitrine.desktop`, with the path changed to where you cloned it:
 
@@ -178,6 +209,7 @@ when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the co
 ## Project layout and tests
 
 ```
+setup.sh             the easy setup script
 bin/vitrine          launcher (uses this checkout's .venv)
 assets/vitrine.svg   icon
 docs/                the screenshot
