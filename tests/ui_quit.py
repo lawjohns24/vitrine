@@ -25,7 +25,7 @@ config.HOME = R + "/fakehome"
 config.ENV_PATH = R + "/none.env"
 macboxvm.HOME = R + "/fakehome"
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 
 
 def ok(name, cond, extra=""):

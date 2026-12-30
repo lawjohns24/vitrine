@@ -28,7 +28,7 @@ json.dump(
     open(config.CFG_PATH, 'w'),
 )
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"
 m.Panel.confirm = lambda self, t: True
 w = m.Panel()

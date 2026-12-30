@@ -7,7 +7,6 @@ from PySide6 import QtGui, QtWidgets
 from .. import config, macboxvm
 from ..config import write_env
 from ..qt import Q
-from ..theme import QSS
 from ..widgets import hint
 
 
@@ -19,7 +18,6 @@ class SoundPatchDialog(QtWidgets.QDialog):
         super().__init__(parent)
         self.setWindowTitle("Sound for macbox VMs")
         self.resize(900, 640)
-        self.setStyleSheet(QSS)
         self.table = QtWidgets.QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["VM", "Sound", "Patch in its macbox", "Its copy of macbox"])
         self.table.verticalHeader().hide()

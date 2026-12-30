@@ -8,7 +8,6 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import config, macboxvm
 from ..host import terminal_argv
-from ..theme import QSS
 from ..widgets import hint
 
 
@@ -40,7 +39,6 @@ class SetupDialog(QtWidgets.QDialog):
         super().__init__(parent)
         self.setWindowTitle("Set up macbox")
         self.resize(760, 640)
-        self.setStyleSheet(QSS)
         self.sound = QtWidgets.QCheckBox("Let the agent offer the optional sound patch (not supported by the macbox project)")
         self.prompt = QtWidgets.QPlainTextEdit(readOnly=True)
         self.sound.toggled.connect(lambda: self.prompt.setPlainText(setup_prompt(self.sound.isChecked())))

@@ -60,7 +60,7 @@ def flat():
 
 out = {}
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"
 w = m.Panel()
 w.show()

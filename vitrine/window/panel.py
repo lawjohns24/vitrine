@@ -9,6 +9,7 @@ from ..frames import FrameThread
 from ..qt import Q
 from ..sidebar import MessagePage, Sidebar
 from ..viewer import Viewer
+from .appearance import AppearanceMixin
 from .devices_ui import DevicesMixin
 from .guest import GuestMixin
 from .inventory import InventoryMixin
@@ -21,7 +22,17 @@ from .updates import UpdatesMixin
 
 
 class Panel(
-    MenusMixin, SettingsMixin, InventoryMixin, DevicesMixin, MacboxMixin, GuestMixin, LifecycleMixin, QuitMixin, UpdatesMixin, QtWidgets.QMainWindow
+    MenusMixin,
+    SettingsMixin,
+    InventoryMixin,
+    DevicesMixin,
+    MacboxMixin,
+    GuestMixin,
+    LifecycleMixin,
+    QuitMixin,
+    UpdatesMixin,
+    AppearanceMixin,
+    QtWidgets.QMainWindow,
 ):
     """The main window: a sidebar of VMs, and a main area that shows a VM's setup, its screen, or a message."""
 
@@ -65,6 +76,7 @@ class Panel(
         self.statusBar().addPermanentWidget(self.status)
         QtWidgets.QApplication.instance().applicationStateChanged.connect(self.on_app_state)
         self.apply_ui()
+        self.follow_desktop()
         self.set_sidebar(self.ui.get("sidebar", "full"), save=False)
         if self.ui.get("reopen_last") and self.ui.get("last_vm") in self.vms:
             self.select_vm(self.ui["last_vm"], "detail")

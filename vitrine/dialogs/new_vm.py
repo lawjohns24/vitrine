@@ -8,7 +8,6 @@ from PySide6 import QtCore, QtWidgets
 
 from .. import config, macboxvm, qemuvm
 from ..qt import Q
-from ..theme import QSS
 from ..widgets import fit_dialog, group, hint, hrow, scroll_body
 
 MACOS_TYPE = "macOS (macbox)"
@@ -23,7 +22,6 @@ class NewVmDialog(QtWidgets.QDialog):
         self.setWindowTitle("New VM")
         self.resize(720, 760)
         self.setMinimumSize(520, 320)
-        self.setStyleSheet(QSS)
         E = QtWidgets.QLineEdit
         self.name = E(placeholderText="my-linux")
         self.os = QtWidgets.QComboBox()

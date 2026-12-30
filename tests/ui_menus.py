@@ -20,7 +20,7 @@ if os.path.exists(config.CFG_PATH):
     os.remove(config.CFG_PATH)
 json.dump({"ui": {"startup_list": False}, "vms": {"dev": {"qmp": SP + "/none.qmp", "frame_dir": SP, "start": "true"}}}, open(config.CFG_PATH, "w"))
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"  # these tests close windows with VMs running: never block on the quit question
 w = m.Panel()
 w.resize(1360, 800)

@@ -21,7 +21,7 @@ if os.path.exists(config.CFG_PATH):
 urls = []
 QtGui.QDesktopServices.openUrl = staticmethod(lambda u: urls.append(u.toString()) or True)
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"  # these tests close windows with VMs running: never block on the quit question
 
 

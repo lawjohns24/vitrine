@@ -12,7 +12,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "lawjohns24" }]
 keywords = ["qemu", "kvm", "virtual-machine", "vm-manager", "macos", "macbox", "pyside6", "qt"]
 requires-python = ">=3.10"
-dependencies = ["PySide6-Essentials"]
+dependencies = ["PySide6-Essentials>=6.5"]
 classifiers = [
     "Environment :: X11 Applications :: Qt",
     "Operating System :: POSIX :: Linux",

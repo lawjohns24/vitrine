@@ -3,7 +3,7 @@
 from PySide6 import QtCore, QtWidgets
 
 from .qt import Q
-from .theme import light_color, QSS
+from .theme import light_color
 from .vminfo import describe_vm
 from .widgets import group
 
@@ -16,7 +16,6 @@ class VmDetail(QtWidgets.QScrollArea):
         self.panel, self.name = panel, None
         self.setWidgetResizable(True)
         self.setFrameShape(QtWidgets.QFrame.NoFrame)
-        self.setStyleSheet(QSS)
         self.setHorizontalScrollBarPolicy(Q.ScrollBarAlwaysOff)
         body = QtWidgets.QWidget()
         self.lay = QtWidgets.QVBoxLayout(body)

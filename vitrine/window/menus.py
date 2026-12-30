@@ -15,6 +15,7 @@ class MenusMixin:
 
     def _act(self, text, fn=None, icon="", tip="", checkable=False):
         a = QtGui.QAction(self._icon(icon), text, self)
+        a.setProperty("ikey", icon)  # redrawn when the look changes
         a.setCheckable(checkable)
         if tip:
             a.setToolTip(f"{text}: {tip}")  # the bar has icons only: the tooltip is its label
@@ -204,6 +205,7 @@ class MenusMixin:
                 b.setDefaultAction(action)
             else:
                 b.setIcon(self._icon(icon))
+                b.setProperty("ikey", icon)
                 b.setToolTip(tip)
             if menu is not None:
                 b.setMenu(menu)

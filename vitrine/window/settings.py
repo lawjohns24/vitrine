@@ -11,7 +11,6 @@ from ..config import EVENTS, read_env, save_cfg, write_env
 from ..keys import combo_events, text_events
 from ..qmp import Offline
 from ..qt import Q
-from ..theme import QSS
 from ..widgets import group, hint, hrow
 
 
@@ -55,7 +54,6 @@ class SettingsMixin:
         d.setWindowTitle("Vitrine Settings")
         d.resize(900, 640)
         d.setMinimumSize(740, 500)
-        d.setStyleSheet(QSS)
         self.nav = QtWidgets.QListWidget(objectName="nav")
         self.nav.setFixedWidth(220)
         self.nav.setIconSize(QtCore.QSize(18, 18))
@@ -63,7 +61,9 @@ class SettingsMixin:
         self.pages, foot = {}, {}
 
         def add(name, icon, widget):
-            self.nav.addItem(QtWidgets.QListWidgetItem(self._icon(icon), name))
+            it = QtWidgets.QListWidgetItem(self._icon(icon), name)
+            it.setData(Q.UserRole, icon)  # redrawn when the look changes
+            self.nav.addItem(it)
             self.pages[name] = self.stack.addWidget(widget)
 
         G, H = group, hint
@@ -287,7 +287,6 @@ class SettingsMixin:
         m = self.monitor = QtWidgets.QDialog(self)
         m.setWindowTitle("VM Monitor")
         m.resize(780, 540)
-        m.setStyleSheet(QSS)
         fixed = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont)
         self.mon_tabs = QtWidgets.QTabWidget()
         # Console

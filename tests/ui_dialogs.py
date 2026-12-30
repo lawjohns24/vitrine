@@ -10,7 +10,7 @@ from PySide6 import QtCore, QtWidgets
 SP = sys.argv[1]
 res = {}
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"  # these tests close windows with VMs running: never block on the quit question
 
 

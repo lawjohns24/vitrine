@@ -80,7 +80,7 @@ dropped = []
 macboxvm.drop_image = lambda tag: dropped.append(tag)
 json.dump({"ui": {"startup_list": True}, "vms": {}}, open(config.CFG_PATH, "w"))
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"  # these tests close windows with VMs running: never block on the quit question
 
 

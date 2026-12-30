@@ -3,7 +3,7 @@
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .qt import Q
-from .theme import light_color, QSS
+from .theme import light_color, tint
 from .vminfo import vm_kind
 from .widgets import hint
 
@@ -23,7 +23,7 @@ class VmDelegate(QtWidgets.QStyledItemDelegate):
         sel, hov = bool(opt.state & QtWidgets.QStyle.State_Selected), bool(opt.state & QtWidgets.QStyle.State_MouseOver)
         p.setPen(Q.NoPen)
         if sel or hov:
-            p.setBrush(QtGui.QColor("#2b4f8f" if sel else "#2a2b30"))
+            p.setBrush(tint("#2b4f8f" if sel else "#2a2b30"))
             p.drawRoundedRect(r, 7, 7)
         st = idx.data(Q.UserRole + 1)
         c = QtCore.QPointF(r.center().x() if self.sb.rail else r.left() + 17, r.center().y())
@@ -36,7 +36,7 @@ class VmDelegate(QtWidgets.QStyledItemDelegate):
             p.setBrush(col)
             p.drawEllipse(c, 5.2, 5.2)
         if not self.sb.rail:
-            p.setPen(QtGui.QColor("#f1f1f4" if sel else "#dcdce0"))
+            p.setPen(tint("#f1f1f4" if sel else "#dcdce0"))
             f = p.font()
             f.setPointSizeF(f.pointSizeF() + 0.5)
             p.setFont(f)
@@ -46,7 +46,7 @@ class VmDelegate(QtWidgets.QStyledItemDelegate):
             p.drawText(QtCore.QRectF(r.left() + 34, r.top(), r.width() - 38, r.height()), Q.AlignVCenter | Q.AlignLeft, text)
             f.setPointSizeF(f.pointSizeF() * 0.78)
             p.setFont(f)
-            p.setPen(QtGui.QColor("#b8c4dc" if sel else "#7d7f88"))
+            p.setPen(tint("#b8c4dc" if sel else "#7d7f88"))
             p.drawText(QtCore.QRectF(r.left(), r.top(), r.width() - 8, r.height()), Q.AlignVCenter | Q.AlignRight, kind)
         p.restore()
 
@@ -61,7 +61,6 @@ class Sidebar(QtWidgets.QFrame):
         super().__init__()
         self.panel, self.states, self.rail = panel, {}, False
         self.setObjectName("sidebar")
-        self.setStyleSheet(QSS + SIDEBAR_QSS)
         self.title = QtWidgets.QLabel("Virtual machines", objectName="sbtitle")
         self.collapse = QtWidgets.QToolButton(objectName="sbtool")
         self.collapse.clicked.connect(lambda: panel.set_sidebar("full" if self.rail else "rail"))
@@ -196,24 +195,11 @@ class Sidebar(QtWidgets.QFrame):
         m.exec(self.list.viewport().mapToGlobal(pos))
 
 
-SIDEBAR_QSS = """
-QFrame#sidebar { background: #1a1b1e; border: none; border-right: 1px solid #2b2c30; }
-QLabel#sbtitle { color: #aeb0b9; font-weight: 600; padding-left: 4px; }
-QListWidget#vmlist { background: transparent; border: none; outline: 0; padding: 0; }
-QToolButton#sbtool { background: transparent; border: none; border-radius: 7px; padding: 5px; }
-QToolButton#sbtool:hover { background: #2a2b30; }
-QToolButton#sbtool::menu-indicator { image: none; }
-QPushButton#sbbtn { text-align: left; background: transparent; border: none; border-radius: 7px; padding: 8px 10px; color: #c9cad0; }
-QPushButton#sbbtn:hover { background: #2a2b30; }
-"""
-
-
 class MessagePage(QtWidgets.QWidget):
     """Shown when no VM is selected: pick one, or make one."""
 
     def __init__(self, panel):
         super().__init__()
-        self.setStyleSheet(QSS)
         self.title = QtWidgets.QLabel("", objectName="h1", alignment=Q.AlignCenter)
         self.sub = hint("")
         self.sub.setAlignment(Q.AlignCenter)

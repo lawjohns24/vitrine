@@ -16,7 +16,7 @@ def say(k, v):
 
 config.CFG_PATH = SP + '/live2-config.json'
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"
 m.Panel.confirm = lambda self, t: True
 choice = {'v': 'guest'}

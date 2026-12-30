@@ -3,13 +3,11 @@
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .qt import Q
-from .theme import glyph
+from .theme import glyph, tint
 
 
 class DeviceStrip(QtWidgets.QWidget):
     """Disk, CD, USB and network of the selected VM as icons in the status bar: dim = none, light = present, green = in use, a red slash = disconnected. Click for the quick changes."""
-
-    GREY, LIGHT, GREEN = QtGui.QColor("#6d6e75"), QtGui.QColor("#c9cad0"), QtGui.QColor("#4cc38a")
 
     def __init__(self, panel):
         super().__init__()
@@ -35,6 +33,8 @@ class DeviceStrip(QtWidgets.QWidget):
         return ic
 
     def update_from(self, info):
+        self.last = info  # drawn again when the look changes
+        self.GREY, self.LIGHT, self.GREEN = tint("#6d6e75"), tint("#c9cad0"), tint("#4cc38a")
         d, c, u, n = info.get("disks", []), info.get("cds", []), info.get("usb", []), info.get("nics", [])
         hid = [x for x in u if "Keyboard" in x["product"] or "Tablet" in x["product"] or "Mouse" in x["product"]]
         states = {

@@ -50,7 +50,7 @@ json.dump(
     open(config.CFG_PATH, "w"),
 )
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"
 touched = []
 for name in ("stop_vm", "kill_vm", "graceful_shutdown", "start_vm", "reset_vm", "toggle_pause", "shutdown_vms"):  # an update must not reach a VM

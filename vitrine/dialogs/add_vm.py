@@ -8,7 +8,6 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import config
 from ..qmp import Offline, Qmp, read_ppm
 from ..qt import Q
-from ..theme import QSS
 from ..widgets import fit_dialog, group, hint, hrow, scroll_body
 
 
@@ -21,7 +20,6 @@ class AddVmDialog(QtWidgets.QDialog):
         self.setWindowTitle("Add a QEMU VM")
         self.resize(700, 640)
         self.setMinimumSize(520, 320)
-        self.setStyleSheet(QSS)
         E = QtWidgets.QLineEdit
         self.name, self.qmp, self.frames = E(placeholderText="my-vm"), E(placeholderText=f"{config.RUN}/my-vm.qmp"), E(config.RUN)
         self.ssh = E(placeholderText="optional: an ssh host (clipboard, files and guest volume use it)")

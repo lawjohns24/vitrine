@@ -88,7 +88,7 @@ c = json.load(open(config.CFG_PATH))
 c["vms"]["made"] = made[1]
 json.dump(c, open(config.CFG_PATH, "w"))
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"  # these tests close windows with VMs running: never block on the quit question
 
 

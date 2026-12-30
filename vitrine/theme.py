@@ -1,6 +1,12 @@
-"""The dark look: stylesheet, drawn icons, status colours."""
+"""The look: dark or light (the desktop's choice unless Settings says otherwise), the style sheet, drawn icons, status colours."""
+
+import re
 
 from PySide6 import QtCore, QtGui
+
+MODES = ("system", "light", "dark")
+scheme = "dark"  # what is drawn now
+_system_palette = None  # the desktop's own palette, kept from before Vitrine sets its own
 
 QSS = """
 QDialog { background: #202124; }
@@ -45,6 +51,54 @@ QListWidget::indicator { width: 16px; height: 16px; border: 1px solid #6b6c73; b
 QListWidget::indicator:checked { background: #3a78e8; border: 1px solid #3a78e8; }
 QFrame#sep { background: #34353a; max-height: 1px; min-height: 1px; }
 """
+
+
+SIDEBAR_QSS = """
+QFrame#sidebar { background: #1a1b1e; border: none; border-right: 1px solid #2b2c30; }
+QLabel#sbtitle { color: #aeb0b9; font-weight: 600; padding-left: 4px; }
+QListWidget#vmlist { background: transparent; border: none; outline: 0; padding: 0; }
+QToolButton#sbtool { background: transparent; border: none; border-radius: 7px; padding: 5px; }
+QToolButton#sbtool:hover { background: #2a2b30; }
+QToolButton#sbtool::menu-indicator { image: none; }
+QPushButton#sbbtn { text-align: left; background: transparent; border: none; border-radius: 7px; padding: 8px 10px; color: #c9cad0; }
+QPushButton#sbbtn:hover { background: #2a2b30; }
+"""
+
+QSS_BAR = """
+QFrame#quickbar { background: rgba(30, 31, 35, 238); border: 1px solid #4a4b52; border-radius: 12px; }
+QFrame#quickbar QToolButton { background: transparent; border: none; border-radius: 8px; padding: 0; }
+QFrame#quickbar QToolButton:hover { background: #3a3b42; }
+QFrame#quickbar QToolButton:pressed { background: #474850; }
+QFrame#quickbar QToolButton:checked { background: #2d4f8f; }
+QFrame#quickbar QToolButton::menu-indicator { image: none; width: 0; }
+QFrame#qsep { background: #4a4b52; border: none; }
+"""
+
+# The sheets above are written in the dark colours. Light swaps each one for the colour here; every colour in the code must be listed (tests/ui_theme.py).
+TO_LIGHT = {
+    "#202124": "#f4f5f7", "#1a1b1e": "#e9eaee", "#26272b": "#ffffff", "#17181b": "#ffffff", "#1c1d20": "#f3f4f6",
+    "#2a2b30": "#dcdee4", "#2a2b2f": "#ebecef", "#34353b": "#e6e7eb", "#3d3e45": "#dadce2", "#2a3447": "#d3e0fa",
+    "#2b4f8f": "#c5d8fa", "#2d4f8f": "#c5d8fa", "#34353a": "#d3d5db", "#3a3b41": "#c4c6ce", "#45464d": "#b9bcc5",
+    "#2b2c30": "#d3d5db", "#2c2d32": "#e3e4e8", "#4a4b52": "#b4b7c0", "#5b5c64": "#9a9da8", "#6b6c73": "#8b8e98",
+    "#3a3b42": "#d9dbe1", "#474850": "#cbced6", "#f1f1f4": "#1b1c20", "#e4e4e8": "#26272c", "#dcdce0": "#2b2c31",
+    "#d0d1d6": "#33343a", "#c9cad0": "#3d3e45", "#aeb0b9": "#5a5c66", "#8f919a": "#6b6d77", "#7d7f88": "#70727c",
+    "#6d6e75": "#9a9ca5", "#b8c4dc": "#2f4a85", "#4cc38a": "#1f9d63", "#3a78e8": "#3a78e8", "#4a86f0": "#4a86f0",
+    "#e5534b": "#e5534b", "rgba(30, 31, 35, 238)": "rgba(250, 250, 252, 238)",
+}  # fmt: skip
+_SWAP = re.compile("|".join(re.escape(k) for k in TO_LIGHT))
+
+
+def _dye(text):
+    return _SWAP.sub(lambda m: TO_LIGHT[m[0]], text) if scheme == "light" else text
+
+
+def tint(color):
+    """A colour written in the dark look, as it is drawn now."""
+    return QtGui.QColor(_dye(color))
+
+
+def qss():
+    return _dye(QSS + SIDEBAR_QSS + QSS_BAR)
 
 
 def glyph(key, col, size=18, dpr=2, slash=False):
@@ -178,7 +232,7 @@ def glyph(key, col, size=18, dpr=2, slash=False):
     return pm
 
 
-LIGHT = {
+STATES = {
     "running": "#4cc38a",
     "paused": "#e5534b",
     "suspended": "#e5534b",
@@ -188,27 +242,49 @@ LIGHT = {
 
 
 def light_color(state):
-    return QtGui.QColor(LIGHT.get(state, "#6d6e75"))
+    return tint(STATES.get(state, "#6d6e75"))
 
 
-def style(app):
-    app.setStyle("Fusion")
+# role: (dark, light)
+PALETTE = {
+    "Window": ((32, 33, 36), (244, 245, 247)),
+    "WindowText": ((228, 228, 232), (38, 39, 44)),
+    "Base": ((24, 25, 28), (255, 255, 255)),
+    "AlternateBase": ((40, 41, 45), (243, 244, 246)),
+    "Text": ((228, 228, 232), (38, 39, 44)),
+    "Button": ((48, 49, 54), (230, 231, 235)),
+    "ButtonText": ((228, 228, 232), (38, 39, 44)),
+    "Highlight": ((64, 132, 255), (64, 132, 255)),
+    "HighlightedText": ((255, 255, 255), (255, 255, 255)),
+    "ToolTipBase": ((48, 49, 54), (250, 250, 252)),
+    "ToolTipText": ((228, 228, 232), (38, 39, 44)),
+    "PlaceholderText": ((130, 131, 138), (120, 122, 130)),
+}
+DISABLED_TEXT = ((110, 111, 118), (150, 152, 160))
+
+
+def system_scheme(app):
+    """The desktop's choice. Qt reads it from the portal, GTK or KDE; when it can't, judge by the palette the desktop gave."""
+    cs = app.styleHints().colorScheme()
+    if cs != QtCore.Qt.ColorScheme.Unknown:
+        return "dark" if cs == QtCore.Qt.ColorScheme.Dark else "light"
+    return "dark" if _system_palette.color(QtGui.QPalette.Window).lightness() < 128 else "light"
+
+
+def style(app, mode="system"):
+    """Draw in "light" or "dark"; anything else follows the desktop. Returns the look in use."""
+    global scheme, _system_palette
+    if _system_palette is None:
+        _system_palette = app.palette()
+    scheme = mode if mode in ("light", "dark") else system_scheme(app)
+    i = scheme == "light"
+    if app.style().objectName() != "fusion":
+        app.setStyle("Fusion")
     p, c, R = QtGui.QPalette(), QtGui.QColor, QtGui.QPalette.ColorRole
-    for role, col in [
-        (R.Window, c(32, 33, 36)),
-        (R.WindowText, c(228, 228, 232)),
-        (R.Base, c(24, 25, 28)),
-        (R.AlternateBase, c(40, 41, 45)),
-        (R.Text, c(228, 228, 232)),
-        (R.Button, c(48, 49, 54)),
-        (R.ButtonText, c(228, 228, 232)),
-        (R.Highlight, c(64, 132, 255)),
-        (R.HighlightedText, c(255, 255, 255)),
-        (R.ToolTipBase, c(48, 49, 54)),
-        (R.ToolTipText, c(228, 228, 232)),
-        (R.PlaceholderText, c(130, 131, 138)),
-    ]:
-        p.setColor(role, col)
+    for role, pair in PALETTE.items():
+        p.setColor(getattr(R, role), c(*pair[i]))
     for role in (R.WindowText, R.Text, R.ButtonText):
-        p.setColor(QtGui.QPalette.Disabled, role, c(110, 111, 118))
+        p.setColor(QtGui.QPalette.Disabled, role, c(*DISABLED_TEXT[i]))
     app.setPalette(p)
+    app.setStyleSheet(qss())
+    return scheme

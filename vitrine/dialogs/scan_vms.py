@@ -3,7 +3,6 @@
 from PySide6 import QtWidgets
 
 from ..qt import Q
-from ..theme import QSS
 from ..widgets import hint
 from ..workers import ScanWorker
 
@@ -15,7 +14,6 @@ class ScanDialog(QtWidgets.QDialog):
         super().__init__(parent)
         self.setWindowTitle("Scan for installed VMs")
         self.resize(780, 520)
-        self.setStyleSheet(QSS)
         self.found = []
         self.status = QtWidgets.QLabel(
             "Looking for running QEMU VMs, run scripts, VMs Vitrine made, disk images and libvirt domains...", objectName="hint", wordWrap=True

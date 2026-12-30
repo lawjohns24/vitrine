@@ -31,7 +31,7 @@ subprocess.run(
     capture_output=True,
 )
 app = QtWidgets.QApplication([])
-m.style(app)
+m.style(app, "dark")
 m.Panel.ask_quit = lambda self, names: "yes"  # these tests close windows with VMs running: never block on the quit question
 
 

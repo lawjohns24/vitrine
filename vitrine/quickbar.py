@@ -3,19 +3,9 @@
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .qt import Q
+from .theme import tint
 
 AREA_KEYS = ("top", "bottom", "left", "right")
-
-
-QSS_BAR = """
-QFrame#quickbar { background: rgba(30, 31, 35, 238); border: 1px solid #4a4b52; border-radius: 12px; }
-QFrame#quickbar QToolButton { background: transparent; border: none; border-radius: 8px; padding: 0; }
-QFrame#quickbar QToolButton:hover { background: #3a3b42; }
-QFrame#quickbar QToolButton:pressed { background: #474850; }
-QFrame#quickbar QToolButton:checked { background: #2d4f8f; }
-QFrame#quickbar QToolButton::menu-indicator { image: none; width: 0; }
-QFrame#qsep { background: #4a4b52; border: none; }
-"""
 
 
 class Grip(QtWidgets.QWidget):
@@ -34,7 +24,7 @@ class Grip(QtWidgets.QWidget):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.Antialiasing)
         p.setPen(Q.NoPen)
-        p.setBrush(QtGui.QColor("#8f919a"))
+        p.setBrush(tint("#8f919a"))
         cols, rows = (2, 3) if self.bar.horizontal() else (3, 2)
         for i in range(cols):
             for j in range(rows):
@@ -67,7 +57,6 @@ class QuickBar(QtWidgets.QFrame):
         self.panel, self.view, self.area, self.offset = panel, view, area if area in AREA_KEYS else "top", offset
         self.pinned, self.expanded, self.dragging, self.items, self.grab_off = True, True, False, [], QtCore.QPoint()
         self.setObjectName("quickbar")
-        self.setStyleSheet(QSS_BAR)
         self.setAttribute(Q.WA_NoMousePropagation)  # nothing over the bar reaches the guest
         self.setFocusPolicy(Q.NoFocus)
         self.grip = Grip(self)
