@@ -2,6 +2,8 @@
 
 ![Vitrine showing a running Linux VM: the VM list on the left, the guest screen with its quick action bar, and the disk, CD, USB and network icons in the status bar](docs/screenshot.png)
 
+[![CI](https://github.com/lawjohns24/vitrine/actions/workflows/ci.yml/badge.svg)](https://github.com/lawjohns24/vitrine/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue) ![Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
+
 Vitrine is a native desktop app for **managing QEMU virtual machines**: install an OS, start and stop VMs, watch their screens and type into them,
 all from one window. It was built to manage QEMU VMs and the [**macbox**](https://github.com/0xdaniell/macbox) project's macOS VM
 **without a web browser as the front end**. macbox serves the Mac's screen to a browser tab; Vitrine talks to QEMU directly instead
@@ -27,6 +29,7 @@ Project page and source: https://github.com/lawjohns24/vitrine · Report a probl
 - [Config and files](#config-and-files)
 - [Troubleshooting](#troubleshooting)
 - [Project layout and tests](#project-layout-and-tests)
+- [Contributing, security and license](#contributing-security-and-license)
 
 ## Requirements
 
@@ -36,7 +39,7 @@ Wayland sessions have not been tested.
 | What | Needed for | Notes |
 |---|---|---|
 | Linux, x86-64 | everything | |
-| Python 3.10 or newer, with `venv` | the app | tested on 3.12 |
+| Python 3.10 or newer, with `venv` | the app | CI runs 3.10 and 3.12 |
 | PySide6 (Qt 6) | the app | installed into the project's virtual environment by `requirements.txt` |
 | `qemu-system-x86` (Fedora: `qemu-system-x86-core`; Red Hat, Rocky, Alma: `qemu-kvm`) | creating and starting x86 VMs | not needed if you only attach to VMs that something else runs |
 | `qemu-utils` (`qemu-img`) | creating disks | |
@@ -284,6 +287,9 @@ when `MACBOX_AUDIO=on`, passes the host's PulseAudio/PipeWire socket into the co
 
 ```
 setup.sh             the setup script (works on its own, or from a clone)
+scripts/check.sh     lint and the tests CI runs (pyflakes, black, bandit, shellcheck)
+LICENSE  CHANGELOG.md  CONTRIBUTING.md  SECURITY.md     the project documents
+.github/             CI, release build, issue and pull request templates, dependabot
 pyproject.toml       builds the Python wheel
 packaging/           build-deb.sh, the Debian package builder
 bin/vitrine          launcher (uses this checkout's .venv)
@@ -321,3 +327,10 @@ and `lifecycle_live.py` reboots it several times. The others stub macbox.
 | `ui_updates.py` | check, Update, weekly check, auto-update and the alert, against a real git remote and a real running QEMU that must stay up |
 | `ui_menus.py`, `ui_dialogs.py` | menus, quick bar, Settings and Monitor, small screens |
 | `generic_vm.py`, `input_xephyr.py`, `lifecycle_live.py` | a plain QEMU VM, real X input, the live macOS VM |
+
+## Contributing, security and license
+
+- **Contributing:** issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the development setup, the checks to run (`scripts/check.sh`, which CI also runs) and the style.
+- **Changes:** see [CHANGELOG.md](CHANGELOG.md).
+- **Security:** report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md); please do not open a public issue for them.
+- **License:** [MIT](LICENSE). macbox is a separate project with its own license; Vitrine does not include or redistribute it, only an optional patch for its `macbox` script that you apply yourself.

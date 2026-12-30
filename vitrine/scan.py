@@ -190,7 +190,8 @@ def libvirt_domains():
             if "<!DOCTYPE" in x.stdout or "<!ENTITY" in x.stdout:  # a libvirt domain never has these; refuse entity tricks outright
                 continue
             try:
-                root = ET.fromstring(x.stdout)  # nosec B314: local virsh output, DOCTYPE and ENTITY refused above
+                # local virsh output, and DOCTYPE and ENTITY were refused above
+                root = ET.fromstring(x.stdout)  # nosec B314
             except ET.ParseError:
                 continue
             mem = root.findtext("memory") or "0"

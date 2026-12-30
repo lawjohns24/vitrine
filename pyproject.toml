@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,10 @@ name = "vitrine"
 dynamic = ["version"]
 description = "Install, view and control QEMU virtual machines"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "lawjohns24" }]
+keywords = ["qemu", "kvm", "virtual-machine", "vm-manager", "macos", "macbox", "pyside6", "qt"]
 requires-python = ">=3.10"
 dependencies = ["PySide6-Essentials"]
 classifiers = [
@@ -15,6 +19,9 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: System :: Emulators",
 ]
+
+[project.optional-dependencies]
+dev = ["black>=26,<27", "pyflakes", "bandit", "build"]
 
 [project.urls]
 Homepage = "https://github.com/lawjohns24/vitrine"
@@ -32,3 +39,7 @@ include = ["vitrine*"]
 
 [tool.setuptools.package-data]
 vitrine = ["data/*"]
+
+[tool.black]
+line-length = 150
+skip-string-normalization = true

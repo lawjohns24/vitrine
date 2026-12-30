@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vitrine version
+      description: Settings > Updates, or vitrine/_version.py
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How was it installed?
+      options: [setup.sh, Python wheel (pip or pipx), Debian package, From a clone, Other]
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and desktop
+      placeholder: "Fedora 41, KDE on X11"
+    validations:
+      required: true
+  - type: input
+    id: qemu
+    attributes:
+      label: QEMU version
+      placeholder: "qemu-system-x86_64 --version"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The Monitor window's Start/stop log tab, or the terminal output. Remove anything private.
+      render: shell

@@ -27,6 +27,8 @@ install -d "$root/DEBIAN" "$root/usr/lib/vitrine" "$root/usr/bin" "$root/usr/sha
 tar -C "$here" --exclude=__pycache__ --exclude='*.pyc' -cf - vitrine requirements.txt | tar -C "$root/usr/lib/vitrine" -xf -
 install -m 644 "$here/assets/vitrine.svg" "$root/usr/share/icons/hicolor/scalable/apps/vitrine.svg"
 install -m 644 "$here/README.md" "$root/usr/share/doc/vitrine/README.md"
+install -m 644 "$here/LICENSE" "$root/usr/share/doc/vitrine/copyright"
+install -m 644 "$here/CHANGELOG.md" "$root/usr/share/doc/vitrine/changelog"
 
 cat >"$root/usr/bin/vitrine" <<'EOF'
 #!/bin/sh
